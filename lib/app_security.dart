@@ -21,6 +21,8 @@ class AppSecurity {
   static const _hashKey = 'app_lock_pin_hash_v1';
   static const _saltKey = 'app_lock_pin_salt_v1';
   static const _biometricKey = 'app_lock_biometric_enabled_v1';
+  static const _failedAttemptsKey = 'app_lock_failed_attempts_v1';
+  static const _lockoutUntilKey = 'app_lock_lockout_until_v1';
   static const _iterations = 120000;
 
   final FlutterSecureStorage _storage;
@@ -62,6 +64,39 @@ class AppSecurity {
       value: base64UrlEncode(await key.extractBytes()),
     );
     hasPin = true;
+    await clearPinFailures();
+  }
+
+  /// Persists progressive PIN lockout so restarting the app cannot bypass it.
+  Future<Duration> recordFailedPinAttempt() async {
+    final previous = int.tryParse(
+          await _storage.read(key: _failedAttemptsKey) ?? '0',
+        ) ??
+        0;
+    final attempts = previous + 1;
+    const delays = [2, 5, 15, 30, 60];
+    final seconds = delays[(attempts - 1).clamp(0, delays.length - 1)];
+    final until = DateTime.now().add(Duration(seconds: seconds));
+    await _storage.write(key: _failedAttemptsKey, value: '$attempts');
+    await _storage.write(
+      key: _lockoutUntilKey,
+      value: '${until.millisecondsSinceEpoch}',
+    );
+    return Duration(seconds: seconds);
+  }
+
+  Future<Duration> pinLockoutRemaining() async {
+    final raw = await _storage.read(key: _lockoutUntilKey);
+    final timestamp = int.tryParse(raw ?? '');
+    if (timestamp == null) return Duration.zero;
+    final remaining = DateTime.fromMillisecondsSinceEpoch(timestamp)
+        .difference(DateTime.now());
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+
+  Future<void> clearPinFailures() async {
+    await _storage.delete(key: _failedAttemptsKey);
+    await _storage.delete(key: _lockoutUntilKey);
   }
 
   Future<bool> verifyPin(String pin) async {
@@ -164,5 +199,6 @@ class AppSecurity {
     await _storage.delete(key: _biometricKey);
     hasPin = false;
     biometricEnabled = false;
+    await clearPinFailures();
   }
 }
