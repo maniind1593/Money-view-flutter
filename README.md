@@ -18,9 +18,11 @@ ledger on the device and does not require an account.
 - Choose an accent color and adjust text size for readability.
 - Export a JSON backup or restore a backup from this app or the previous web app.
 
-The app-lock feature supports a 4–8 digit PIN (stored as a PBKDF2-SHA256 verifier with a random salt) and optional device biometrics. The PIN verifier and biometric preference use Android secure storage. This first security stage does not yet encrypt the finance ledger stored in SharedPreferences; do not treat it as full at-rest data encryption.\n\nThe live SAR/INR check uses public exchange-rate services and keeps the last
+The app-lock feature supports a 4–8 digit PIN (stored as a PBKDF2-SHA256 verifier with a random salt) and optional device biometrics. The PIN verifier and biometric preference use Android secure storage. This first security stage does not yet encrypt the finance ledger stored in SharedPreferences; do not treat it as full at-rest data encryption.
+
+The live SAR/INR check uses public exchange-rate services and keeps the last
 saved rate if both services are unavailable. Bill reminders show recurring
-due dates in the app; push notifications, voice input, biometric/PIN lock, and
+due dates in the app; push notifications and voice input, while the detailed SIP/loan planner remains
 the detailed SIP/loan planner are not part of this initial Flutter port.
 
 ## Run on Android
