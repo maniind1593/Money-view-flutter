@@ -22,8 +22,7 @@ The app-lock feature supports a 4–8 digit PIN (stored as a PBKDF2-SHA256 verif
 
 The live SAR/INR check uses public exchange-rate services and keeps the last
 saved rate if both services are unavailable. Bill reminders show recurring
-due dates in the app; push notifications and voice input, while the detailed SIP/loan planner remains
-the detailed SIP/loan planner are not part of this initial Flutter port.
+due dates in the app; push notifications, voice input, and the detailed SIP/loan planner are not part of this initial Flutter port.
 
 ## Run on Android
 
