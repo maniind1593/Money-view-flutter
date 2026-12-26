@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show log, pow;
 
@@ -3082,12 +3083,43 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   bool _unlocked = false;
   bool _checking = false;
   String? _error;
+  Timer? _lockoutTimer;
+  int _lockoutSeconds = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _unlocked = !widget.security.hasPin;
+    _loadLockout();
+  }
+
+  Future<void> _loadLockout() async {
+    final remaining = await widget.security.pinLockoutRemaining();
+    if (mounted && remaining > Duration.zero) {
+      _startLockoutCountdown(remaining);
+    }
+  }
+
+  void _startLockoutCountdown(Duration duration) {
+    _lockoutTimer?.cancel();
+    setState(() {
+      _lockoutSeconds = (duration.inMilliseconds / 1000).ceil();
+      _error = 'Too many incorrect attempts. Try again in $_lockoutSeconds seconds.';
+    });
+    _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _lockoutSeconds = (_lockoutSeconds - 1).clamp(0, 60);
+        _error = _lockoutSeconds > 0
+            ? 'Too many incorrect attempts. Try again in $_lockoutSeconds seconds.'
+            : 'You can try your PIN again.';
+      });
+      if (_lockoutSeconds == 0) timer.cancel();
+    });
   }
 
   @override
@@ -3101,26 +3133,54 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _lockoutTimer?.cancel();
     _pinController.dispose();
     super.dispose();
   }
 
   Future<void> _verifyPin() async {
     if (_checking) return;
+    final remaining = await widget.security.pinLockoutRemaining();
+    if (remaining > Duration.zero) {
+      if (mounted) {
+        _pinController.clear();
+        _startLockoutCountdown(remaining);
+      }
+      return;
+    }
+    final enteredPin = _pinController.text;
+    if (enteredPin.isEmpty) return;
     setState(() { _checking = true; _error = null; });
-    final accepted = await widget.security.verifyPin(_pinController.text);
+    final accepted = await widget.security.verifyPin(enteredPin);
     if (!mounted) return;
-    setState(() {
-      _checking = false;
-      _unlocked = accepted;
-      _error = accepted ? null : 'Incorrect PIN. Try again.';
-      if (accepted) _pinController.clear();
-    });
+    if (accepted) {
+      await widget.security.clearPinFailures();
+      if (!mounted) return;
+      _lockoutTimer?.cancel();
+      setState(() {
+        _checking = false;
+        _unlocked = true;
+        _error = null;
+        _lockoutSeconds = 0;
+        _pinController.clear();
+      });
+    } else {
+      // Always erase a rejected PIN immediately; never leave wrong digits visible.
+      _pinController.clear();
+      final delay = await widget.security.recordFailedPinAttempt();
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _unlocked = false;
+      });
+      _startLockoutCountdown(delay);
+    }
   }
 
   Future<void> _verifyBiometric() async {
     setState(() { _checking = true; _error = null; });
     final accepted = await widget.security.authenticateBiometric();
+    if (accepted) await widget.security.clearPinFailures();
     if (!mounted) return;
     setState(() {
       _checking = false;
@@ -3171,7 +3231,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: _checking ? null : _verifyPin,
+                      onPressed: _checking || _lockoutSeconds > 0 ? null : _verifyPin,
                       child: Text(_checking ? 'Checking…' : 'Unlock'),
                     ),
                   ),
