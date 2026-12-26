@@ -103,7 +103,111 @@ jobs:
           """
               build = re.sub(r'    signingConfigs \{[\s\S]*?\n    \}\n(?=    buildTypes \{)', '', build, count=1)
               build = build.replace('    buildTypes {', signing + '    buildTypes {', 1)
-              build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+              # Flutter's generated Groovy template may use either "signingConfig = signingConfigs.debug"
+              # or "signingConfig signingConfigs.debug". Force the release build type
+              # to use our private release key, and remove any debug assignment.
+              build = re.sub(r'^\\s*signingConfig\\s*=?\\s*signingConfigs\\.debug\\s*
+          gradle.write_text(build)
+
+          # Add a reliable Maven Central mirror to avoid transient/region-specific
+          # resolution failures for Android Gradle Plugin dependencies.
+          settings_files = list(Path('android').glob('settings.gradle*'))
+          if len(settings_files) != 1:
+              raise SystemExit(f'Expected one Android settings file, found {len(settings_files)}')
+          settings = settings_files[0]
+          settings_text = settings.read_text()
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          if 'maven-central.storage-download.googleapis.com' not in settings_text:
+              settings_text = settings_text.replace('repositories {', 'repositories {\n        ' + mirror)
+              settings.write_text(settings_text)
+
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text()
+          for permission in (
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.REQUEST_INSTALL_PACKAGES',
+          ):
+              if permission not in xml:
+                  xml = xml.replace(
+                      '<application',
+                      f'    <uses-permission android:name="{permission}" />' + chr(10) + '    <application',
+                      1,
+                  )
+          manifest.write_text(xml)
+          PY
+
+      - name: Validate signing secrets and configure keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required GitHub Actions secret for $name."
+              exit 1
+            fi
+          done
+          mkdir -p android/app
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          test -s android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          echo "All four signing secrets are present and the keystore decoded."
+
+      - name: Install dependencies and run checks
+        run: |
+          flutter pub get
+          dart format lib test
+          flutter analyze
+          flutter test
+
+      - name: Build signed release APK
+        run: flutter build apk --release
+
+      - name: Verify APK signature and certificate identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Android apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signer-verification.txt
+          ACTUAL="$(sed -n 's/.*certificate SHA-256 digest: //p' signer-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="6f4f74fdc04f64bb4c5d9ab4b059c7e0809cc79518c50eb7614005c04f54a1c4"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::APK signing certificate fingerprint does not match the verified Pocket Money keystore."
+            exit 1
+          fi
+          cp "$APK" "build/app/outputs/flutter-apk/Pocket-Money-signed-verification.apk"
+          echo "APK signature is valid and certificate fingerprint matches the verified keystore."
+
+      - name: Upload verification APK (artifact only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-money-signed-verification-apk
+          path: build/app/outputs/flutter-apk/Pocket-Money-signed-verification.apk
+          retention-days: 3
+, '', build, flags=re.MULTILINE)
+              build, count = re.subn(
+                  r'(buildTypes\\s*\\{\\s*release\\s*\\{)',
+                  r'\\1\\n            signingConfig signingConfigs.release',
+                  build,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit('Could not attach release keystore to Groovy release build type')
           gradle.write_text(build)
 
           # Add a reliable Maven Central mirror to avoid transient/region-specific
