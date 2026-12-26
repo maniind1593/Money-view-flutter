@@ -4,6 +4,7 @@ import 'dart:math' show log, pow;
 
 import 'package:flutter/material.dart';
 import 'app_security.dart';
+import 'app_update.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -662,13 +663,15 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0;
   String? moreItem;
   int reportRange = 0;
   DateTimeRange? customReportRange;
   bool rateCheckInProgress = false;
   String? liveRateMessage;
+  final AppUpdateService _updates = AppUpdateService();
+  Timer? _updateCheckTimer;
   late DateTime selectedDay;
   late DateTime selectedMonth;
   final budgetController = TextEditingController();
@@ -681,6 +684,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initializeUpdates();
+    _updateCheckTimer = Timer.periodic(const Duration(hours: 12), (_) {
+      _updates.checkForUpdates();
+    });
     selectedDay = DateTime.now();
     selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
     budgetController.text =
@@ -688,8 +696,27 @@ class _HomePageState extends State<HomePage> {
     exchangeRateController.text = widget.store.rate.toStringAsFixed(2);
   }
 
+  Future<void> _initializeUpdates() async {
+    try {
+      await _updates.initialize();
+      await _updates.checkForUpdates();
+    } catch (_) {
+      // Update checks must never prevent normal offline app use.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _updates.checkForUpdates();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateCheckTimer?.cancel();
+    _updates.dispose();
     budgetController.dispose();
     exchangeAmountController.dispose();
     exchangeRateController.dispose();
@@ -1522,6 +1549,94 @@ class _HomePageState extends State<HomePage> {
         ],
       );
 
+  Widget _updateSettingsCard() => AnimatedBuilder(
+        animation: _updates,
+        builder: (context, _) {
+          final hasUpdate = _updates.updateAvailable;
+          final status = _updates.checking
+              ? 'Checking for updates…'
+              : hasUpdate
+                  ? 'Version ${_updates.latestVersion} is available'
+                  : _updates.latestVersion == null
+                      ? 'Check for the latest version'
+                      : 'You are using the latest version';
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      hasUpdate ? Icons.system_update_alt : Icons.system_update,
+                      color: hasUpdate ? accentGreen : null,
+                    ),
+                    title: const Text('App updates'),
+                    subtitle: Text('Installed: ${_updates.currentVersion}  •  $status'),
+                  ),
+                  if (_updates.releaseNotes != null &&
+                      _updates.releaseNotes!.isNotEmpty &&
+                      hasUpdate)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        _updates.releaseNotes!,
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  if (_updates.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _updates.error!,
+                        style: const TextStyle(color: Colors.orangeAccent),
+                      ),
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _updates.checking
+                            ? null
+                            : () => _updates.checkForUpdates(),
+                        icon: _updates.checking
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.refresh),
+                        label: const Text('Check now'),
+                      ),
+                      if (hasUpdate && _updates.apkUrl != null)
+                        FilledButton.icon(
+                          onPressed: _updates.downloading
+                              ? null
+                              : _updates.downloadAndInstall,
+                          icon: _updates.downloading
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.download),
+                          label: Text(_updates.downloading
+                              ? 'Downloading…'
+                              : 'Download & Install'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
   Widget _settingsPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -1552,6 +1667,7 @@ class _HomePageState extends State<HomePage> {
               onTap: () => _selectMore('App Lock'),
             ),
           ),
+          _updateSettingsCard(),
           Card(
             child: ListTile(
               leading: const Icon(Icons.notifications_none),
