@@ -33,7 +33,7 @@ class AppSecurity {
   }
 
   Future<void> configurePin(String pin) async {
-    if (!RegExp(r'^\\d{4,8}$').hasMatch(pin)) throw const FormatException('PIN must contain 4 to 8 digits.');
+    if (!RegExp(r'^\d{4,8}$').hasMatch(pin)) throw const FormatException('PIN must contain 4 to 8 digits.');
     final random = Random.secure();
     final salt = List<int>.generate(16, (_) => random.nextInt(256));
     final key = await _pbkdf2.deriveKey(secretKey: SecretKey(utf8.encode(pin)), nonce: salt);
@@ -43,7 +43,7 @@ class AppSecurity {
   }
 
   Future<bool> verifyPin(String pin) async {
-    if (!hasPin || !RegExp(r'^\\d{4,8}$').hasMatch(pin)) return false;
+    if (!hasPin || !RegExp(r'^\d{4,8}$').hasMatch(pin)) return false;
     final saltText = await _storage.read(key: _saltKey);
     final hashText = await _storage.read(key: _hashKey);
     if (saltText == null || hashText == null) return false;
