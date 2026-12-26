@@ -3057,14 +3057,29 @@ class AppLockGate extends StatefulWidget {
   @override
   State<AppLockGate> createState() => _AppLockGateState();
 }
-class _AppLockGateState extends State<AppLockGate> {
+class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   final _pinController = TextEditingController();
   bool _unlocked = false, _checking = false;
   String? _error;
   @override
-  void initState() { super.initState(); _unlocked = !widget.security.hasPin; }
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _unlocked = !widget.security.hasPin;
+  }
   @override
-  void dispose() { _pinController.dispose(); super.dispose(); }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if ((state == AppLifecycleState.paused || state == AppLifecycleState.detached) &&
+        widget.security.hasPin && _unlocked && mounted) {
+      setState(() => _unlocked = false);
+    }
+  }
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pinController.dispose();
+    super.dispose();
+  }
   Future<void> _verifyPin() async {
     if (_checking) return;
     setState(() { _checking = true; _error = null; });
