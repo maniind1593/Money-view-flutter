@@ -99,10 +99,17 @@ jobs:
           """
               build = re.sub(r'    signingConfigs \{[\s\S]*?\n    \}\n(?=    buildTypes \{)', '', build, count=1)
               build = build.replace('    buildTypes {', signing + '    buildTypes {', 1)
-              # Flutter's generated Groovy template may use either "signingConfig = signingConfigs.debug"
-              # or "signingConfig signingConfigs.debug". Force the release build type
-              # to use our private release key, and remove any debug assignment.
-              build = re.sub(r'^\\s*signingConfig\\s*=?\\s*signingConfigs\\.debug\\s*
+              # Force the generated Groovy release build type to use the private keystore.
+              build = build.replace('signingConfig = signingConfigs.debug', '')
+              build = build.replace('signingConfig signingConfigs.debug', '')
+              build, count = re.subn(
+                  r'(buildTypes\s*\{\s*release\s*\{)',
+                  lambda match: match.group(1) + chr(10) + '            signingConfig signingConfigs.release',
+                  build,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit('Could not attach release keystore to Groovy release build type')
           gradle.write_text(build)
 
           # Add a reliable Maven Central mirror to avoid transient/region-specific
