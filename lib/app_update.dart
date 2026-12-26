@@ -31,6 +31,10 @@ class AppUpdateService extends ChangeNotifier {
     final package = await PackageInfo.fromPlatform();
     currentVersion = package.version;
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    if (kIsWeb) {
+      notifyListeners();
+      return;
+    }
     await _notifications.initialize(
       const InitializationSettings(android: android),
     );
