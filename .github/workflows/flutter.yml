@@ -47,7 +47,7 @@ jobs:
               build = build.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 35', 1)
           else:
               build, count = re.subn(
-                  r'compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|\\d+)',
+                  r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)',
                   'compileSdk = 35', build, count=1,
               )
               if count != 1:
