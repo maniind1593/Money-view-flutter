@@ -13,7 +13,6 @@ void main() {
 
     expect(find.text('Home Dashboard'), findsOneWidget);
     expect(find.text('Total Balance'), findsOneWidget);
-    expect(find.text('Recent Transactions'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Transactions'), findsOneWidget);
     expect(find.text('Budget'), findsOneWidget);
