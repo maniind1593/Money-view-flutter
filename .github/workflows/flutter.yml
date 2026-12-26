@@ -24,6 +24,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           activities = list(Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
           if len(activities) != 1:
@@ -42,10 +43,15 @@ jobs:
           if gradle is None:
               raise SystemExit('Android app Gradle file not found')
           build = gradle.read_text()
-          build = build.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 35')
-          build = build.replace('compileSdk = 34', 'compileSdk = 35')
-          if 'compileSdk = 35' not in build:
-              raise SystemExit('Could not set Android compileSdk to 35')
+          if 'compileSdkVersion flutter.compileSdkVersion' in build:
+              build = build.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 35', 1)
+          else:
+              build, count = re.subn(
+                  r'compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|\\d+)',
+                  'compileSdk = 35', build, count=1,
+              )
+              if count != 1:
+                  raise SystemExit('Could not find Android compileSdk declaration')
           gradle.write_text(build)
 
           manifest = Path('android/app/src/main/AndroidManifest.xml')
