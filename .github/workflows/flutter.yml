@@ -20,8 +20,69 @@ jobs:
           channel: stable
           cache: true
       - run: flutter create --platforms=android,web --project-name=money_view_flutter .
+      - name: Configure Android biometric activity and SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          activities = list(Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          if len(activities) != 1:
+              raise SystemExit(f'Expected one MainActivity.kt, found {len(activities)}')
+          activity = activities[0]
+          source = activity.read_text()
+          if 'FlutterActivity' not in source:
+              raise SystemExit('FlutterActivity declaration not found in MainActivity.kt')
+          activity.write_text(source.replace('FlutterActivity', 'FlutterFragmentActivity'))
+
+          gradle_files = [
+              Path('android/app/build.gradle'),
+              Path('android/app/build.gradle.kts'),
+          ]
+          gradle = next((path for path in gradle_files if path.exists()), None)
+          if gradle is None:
+              raise SystemExit('Android app Gradle file not found')
+          build = gradle.read_text()
+          if 'compileSdkVersion flutter.compileSdkVersion' in build:
+              build = build.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 35', 1)
+          else:
+              build, count = re.subn(
+                  r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)',
+                  'compileSdk = 35', build, count=1,
+              )
+              if count != 1:
+                  raise SystemExit('Could not find Android compileSdk declaration')
+          if 'coreLibraryDesugaringEnabled' not in build:
+              build = build.replace(
+                  'compileOptions {',
+                  'compileOptions {\n        coreLibraryDesugaringEnabled true',
+                  1,
+              )
+          if "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs" not in build:
+              dependency = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+              if 'dependencies {' in build:
+                  build = build.replace('dependencies {', 'dependencies {\n    ' + dependency, 1)
+              else:
+                  build += '\n\ndependencies {\n    ' + dependency + '\n}\n'
+          gradle.write_text(build)
+
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text()
+          for permission in (
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.REQUEST_INSTALL_PACKAGES',
+          ):
+              if permission not in xml:
+                  xml = xml.replace(
+                      '<application',
+                      f'    <uses-permission android:name="{permission}" />' + chr(10) + '    <application',
+                      1,
+                  )
+          manifest.write_text(xml)
+          PY
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format lib test
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release

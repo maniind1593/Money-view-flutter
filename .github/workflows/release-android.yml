@@ -1,0 +1,130 @@
+name: Publish Android Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+      - name: Configure Android project
+        run: |
+          flutter create --platforms=android,web --project-name=money_view_flutter .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          activity = list(Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          if len(activity) != 1:
+              raise SystemExit(f'Expected one MainActivity.kt, found {len(activity)}')
+          source = activity[0].read_text()
+          if 'FlutterActivity' not in source:
+              raise SystemExit('FlutterActivity declaration not found')
+          activity[0].write_text(source.replace('FlutterActivity', 'FlutterFragmentActivity'))
+
+          gradle_files = [Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')]
+          gradle = next((p for p in gradle_files if p.exists()), None)
+          if gradle is None:
+              raise SystemExit('Android Gradle file not found')
+          build = gradle.read_text()
+          if 'keystoreProperties' not in build:
+              build = build.replace('android {', '''def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('key.properties')
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+
+          android {''', 1)
+          if 'compileSdkVersion flutter.compileSdkVersion' in build:
+              build = build.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 35', 1)
+          else:
+              build, count = re.subn(r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)', 'compileSdk = 35', build, count=1)
+              if count != 1:
+                  raise SystemExit('Could not set compileSdk to 35')
+          if 'signingConfigs {' not in build:
+              signing = '''
+              signingConfigs {
+                  release {
+                      keyAlias keystoreProperties['keyAlias']
+                      keyPassword keystoreProperties['keyPassword']
+                      storeFile file(keystoreProperties['storeFile'])
+                      storePassword keystoreProperties['storePassword']
+                  }
+              }
+          '''
+              build = build.replace('    buildTypes {', signing + '\n    buildTypes {', 1)
+          build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+          if 'coreLibraryDesugaringEnabled' not in build:
+              build = build.replace(
+                  'compileOptions {',
+                  'compileOptions {\n        coreLibraryDesugaringEnabled true',
+                  1,
+              )
+          if "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs" not in build:
+              dependency = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+              if 'dependencies {' in build:
+                  build = build.replace('dependencies {', 'dependencies {\n    ' + dependency, 1)
+              else:
+                  build += '\n\ndependencies {\n    ' + dependency + '\n}\n'
+          gradle.write_text(build)
+
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text()
+          for permission in (
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.REQUEST_INSTALL_PACKAGES',
+          ):
+              if permission not in xml:
+                  xml = xml.replace(
+                      '<application',
+                      f'    <uses-permission android:name="{permission}" />' + chr(10) + '    <application',
+                      1,
+                  )
+          manifest.write_text(xml)
+          PY
+      - name: Configure persistent app signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD repository secrets before publishing."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+      - run: flutter pub get
+      - run: dart format lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+      - name: Name release APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/Pocket-Money-${GITHUB_REF_NAME}.apk"
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Pocket Money ${{ github.ref_name }}
+          generate_release_notes: true
+          files: build/app/outputs/flutter-apk/Pocket-Money-${{ github.ref_name }}.apk

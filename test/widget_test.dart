@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_view_flutter/main.dart';
+import 'package:money_view_flutter/app_security.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -9,7 +10,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences)));
+    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences), security: AppSecurity()));
     await tester.pumpAndSettle();
 
     expect(find.text('Home Dashboard'), findsOneWidget);
@@ -33,8 +34,11 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Backup & Restore'), findsOneWidget);
+    expect(find.text('App Lock'), findsOneWidget);
     expect(find.text('Reminder'), findsOneWidget);
     expect(find.text('Font Size'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
     expect(find.text('UI Themes'), findsOneWidget);
   });
 
@@ -44,7 +48,7 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     final store = MoneyStore(preferences);
 
-    await tester.pumpWidget(MoneyViewApp(store: store));
+    await tester.pumpWidget(MoneyViewApp(store: store, security: AppSecurity()));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
@@ -59,6 +63,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Font Size'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Font Size'));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
@@ -66,6 +72,8 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
     await tester.pumpAndSettle();
     await tester.tap(find.text('UI Themes'));
     await tester.pumpAndSettle();
@@ -78,7 +86,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences)));
+    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences), security: AppSecurity()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();

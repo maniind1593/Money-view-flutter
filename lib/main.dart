@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show log, pow;
 
 import 'package:flutter/material.dart';
+import 'app_security.dart';
+import 'app_update.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -559,12 +562,15 @@ class MoneyStore extends ChangeNotifier {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  runApp(MoneyViewApp(store: MoneyStore(prefs)));
+  final security = AppSecurity();
+  await security.initialize();
+  runApp(MoneyViewApp(store: MoneyStore(prefs), security: security));
 }
 
 class MoneyViewApp extends StatelessWidget {
-  const MoneyViewApp({super.key, required this.store});
+  const MoneyViewApp({super.key, required this.store, required this.security});
   final MoneyStore store;
+  final AppSecurity security;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -643,26 +649,29 @@ class MoneyViewApp extends StatelessWidget {
             ),
             useMaterial3: true,
           ),
-          home: HomePage(store: store),
+          home: AppLockGate(security: security, child: HomePage(store: store, security: security)),
         ),
       );
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.store});
+  const HomePage({super.key, required this.store, required this.security});
   final MoneyStore store;
+  final AppSecurity security;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0;
   String? moreItem;
   int reportRange = 0;
   DateTimeRange? customReportRange;
   bool rateCheckInProgress = false;
   String? liveRateMessage;
+  final AppUpdateService _updates = AppUpdateService();
+  Timer? _updateCheckTimer;
   late DateTime selectedDay;
   late DateTime selectedMonth;
   final budgetController = TextEditingController();
@@ -675,6 +684,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initializeUpdates();
+    _updateCheckTimer = Timer.periodic(const Duration(hours: 12), (_) {
+      _updates.checkForUpdates();
+    });
     selectedDay = DateTime.now();
     selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
     budgetController.text =
@@ -682,8 +696,27 @@ class _HomePageState extends State<HomePage> {
     exchangeRateController.text = widget.store.rate.toStringAsFixed(2);
   }
 
+  Future<void> _initializeUpdates() async {
+    try {
+      await _updates.initialize();
+      await _updates.checkForUpdates();
+    } catch (_) {
+      // Update checks must never prevent normal offline app use.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _updates.checkForUpdates();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateCheckTimer?.cancel();
+    _updates.dispose();
     budgetController.dispose();
     exchangeAmountController.dispose();
     exchangeRateController.dispose();
@@ -1393,14 +1426,33 @@ class _HomePageState extends State<HomePage> {
       );
 
   Widget _morePage() {
-    if (moreItem == 'Goals') return _planPage();
-    if (moreItem == 'Currency Exchange') return _exchangePage();
-    if (moreItem == 'Calculators') return _calculatorPage();
-    if (moreItem == 'Settings') return _settingsPage();
-    if (moreItem == 'Backup & Restore') return _backupPage();
-    if (moreItem == 'Reminder') return _reminderPage();
-    if (moreItem == 'Font Size') return _fontSizePage();
-    if (moreItem == 'UI Themes') return _uiThemesPage();
+    if (moreItem == 'Goals') {
+      return _planPage();
+    }
+    if (moreItem == 'Currency Exchange') {
+      return _exchangePage();
+    }
+    if (moreItem == 'Calculators') {
+      return _calculatorPage();
+    }
+    if (moreItem == 'Settings') {
+      return _settingsPage();
+    }
+    if (moreItem == 'App Lock') {
+      return SecuritySettingsPage(security: widget.security);
+    }
+    if (moreItem == 'Backup & Restore') {
+      return _backupPage();
+    }
+    if (moreItem == 'Reminder') {
+      return _reminderPage();
+    }
+    if (moreItem == 'Font Size') {
+      return _fontSizePage();
+    }
+    if (moreItem == 'UI Themes') {
+      return _uiThemesPage();
+    }
 
     final menu = [
       (
@@ -1497,6 +1549,94 @@ class _HomePageState extends State<HomePage> {
         ],
       );
 
+  Widget _updateSettingsCard() => AnimatedBuilder(
+        animation: _updates,
+        builder: (context, _) {
+          final hasUpdate = _updates.updateAvailable;
+          final status = _updates.checking
+              ? 'Checking for updates…'
+              : hasUpdate
+                  ? 'Version ${_updates.latestVersion} is available'
+                  : _updates.latestVersion == null
+                      ? 'Check for the latest version'
+                      : 'You are using the latest version';
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      hasUpdate ? Icons.system_update_alt : Icons.system_update,
+                      color: hasUpdate ? accentGreen : null,
+                    ),
+                    title: const Text('App updates'),
+                    subtitle: Text('Installed: ${_updates.currentVersion}  •  $status'),
+                  ),
+                  if (_updates.releaseNotes != null &&
+                      _updates.releaseNotes!.isNotEmpty &&
+                      hasUpdate)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        _updates.releaseNotes!,
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  if (_updates.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _updates.error!,
+                        style: const TextStyle(color: Colors.orangeAccent),
+                      ),
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _updates.checking
+                            ? null
+                            : () => _updates.checkForUpdates(),
+                        icon: _updates.checking
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.refresh),
+                        label: const Text('Check now'),
+                      ),
+                      if (hasUpdate && _updates.apkUrl != null)
+                        FilledButton.icon(
+                          onPressed: _updates.downloading
+                              ? null
+                              : _updates.downloadAndInstall,
+                          icon: _updates.downloading
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.download),
+                          label: Text(_updates.downloading
+                              ? 'Downloading…'
+                              : 'Download & Install'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
   Widget _settingsPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -1518,6 +1658,16 @@ class _HomePageState extends State<HomePage> {
               onTap: () => _selectMore('Backup & Restore'),
             ),
           ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: const Text('App Lock'),
+              subtitle: const Text('Protect access with PIN and biometrics'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _selectMore('App Lock'),
+            ),
+          ),
+          _updateSettingsCard(),
           Card(
             child: ListTile(
               leading: const Icon(Icons.notifications_none),
@@ -3032,6 +3182,349 @@ class _HomePageState extends State<HomePage> {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
+}
+
+
+class AppLockGate extends StatefulWidget {
+  const AppLockGate({super.key, required this.security, required this.child});
+  final AppSecurity security;
+  final Widget child;
+
+  @override
+  State<AppLockGate> createState() => _AppLockGateState();
+}
+
+class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
+  final _pinController = TextEditingController();
+  bool _unlocked = false;
+  bool _checking = false;
+  String? _error;
+  Timer? _lockoutTimer;
+  int _lockoutSeconds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _unlocked = !widget.security.hasPin;
+    _loadLockout();
+  }
+
+  Future<void> _loadLockout() async {
+    final remaining = await widget.security.pinLockoutRemaining();
+    if (mounted && remaining > Duration.zero) {
+      _startLockoutCountdown(remaining);
+    }
+  }
+
+  void _startLockoutCountdown(Duration duration) {
+    _lockoutTimer?.cancel();
+    setState(() {
+      _lockoutSeconds = (duration.inMilliseconds / 1000).ceil();
+      _error = 'Too many incorrect attempts. Try again in $_lockoutSeconds seconds.';
+    });
+    _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _lockoutSeconds = (_lockoutSeconds - 1).clamp(0, 60).toInt();
+        _error = _lockoutSeconds > 0
+            ? 'Too many incorrect attempts. Try again in $_lockoutSeconds seconds.'
+            : 'You can try your PIN again.';
+      });
+      if (_lockoutSeconds == 0) timer.cancel();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if ((state == AppLifecycleState.paused || state == AppLifecycleState.detached) &&
+        widget.security.hasPin && _unlocked && mounted) {
+      setState(() => _unlocked = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _lockoutTimer?.cancel();
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verifyPin() async {
+    if (_checking) return;
+    final remaining = await widget.security.pinLockoutRemaining();
+    if (remaining > Duration.zero) {
+      if (mounted) {
+        _pinController.clear();
+        _startLockoutCountdown(remaining);
+      }
+      return;
+    }
+    final enteredPin = _pinController.text;
+    if (enteredPin.isEmpty) return;
+    setState(() { _checking = true; _error = null; });
+    final accepted = await widget.security.verifyPin(enteredPin);
+    if (!mounted) return;
+    if (accepted) {
+      await widget.security.clearPinFailures();
+      if (!mounted) return;
+      _lockoutTimer?.cancel();
+      setState(() {
+        _checking = false;
+        _unlocked = true;
+        _error = null;
+        _lockoutSeconds = 0;
+        _pinController.clear();
+      });
+    } else {
+      // Always erase a rejected PIN immediately; never leave wrong digits visible.
+      _pinController.clear();
+      final delay = await widget.security.recordFailedPinAttempt();
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _unlocked = false;
+      });
+      _startLockoutCountdown(delay);
+    }
+  }
+
+  Future<void> _verifyBiometric() async {
+    setState(() { _checking = true; _error = null; });
+    final accepted = await widget.security.authenticateBiometric();
+    if (accepted) await widget.security.clearPinFailures();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _unlocked = accepted;
+      _error = accepted ? null : 'Biometric verification failed.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_unlocked) return widget.child;
+    return Scaffold(
+      backgroundColor: navy,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.lock_rounded, size: 54, color: accentBlue),
+                  const SizedBox(height: 18),
+                  const Text('Pocket Money is locked',
+                    style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  const Text('Enter your app PIN to continue.',
+                    style: TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 22),
+                  TextField(
+                    controller: _pinController,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    maxLength: 8,
+                    textAlign: TextAlign.center,
+                    onSubmitted: (_) => _verifyPin(),
+                    decoration: const InputDecoration(
+                      labelText: '4–8 digit PIN', counterText: '',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                  ],
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _checking || _lockoutSeconds > 0 ? null : _verifyPin,
+                      child: Text(_checking ? 'Checking…' : 'Unlock'),
+                    ),
+                  ),
+                  if (widget.security.biometricEnabled) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _checking ? null : _verifyBiometric,
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Use fingerprint / biometrics'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SecuritySettingsPage extends StatefulWidget {
+  const SecuritySettingsPage({super.key, required this.security});
+  final AppSecurity security;
+
+  @override
+  State<SecuritySettingsPage> createState() => _SecuritySettingsPageState();
+}
+
+class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
+  bool _busy = false;
+  String? _message;
+
+  Future<String?> _askPin(String title) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 8,
+          decoration: const InputDecoration(labelText: '4–8 digit PIN'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (RegExp(r'^\d{4,8}$').hasMatch(controller.text)) {
+                Navigator.pop(ctx, controller.text);
+              }
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _setPin() async {
+    final first = await _askPin('Create app PIN');
+    if (first == null || !mounted) return;
+    final second = await _askPin('Confirm app PIN');
+    if (second == null || !mounted) return;
+    if (first != second) {
+      setState(() => _message = 'PINs do not match. Please try again.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.security.configurePin(first);
+      if (mounted) setState(() => _message = 'App PIN saved securely.');
+    } catch (error) {
+      if (mounted) setState(() => _message = 'Could not save PIN: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _changePin() async {
+    final current = await _askPin('Enter current PIN');
+    if (current == null || !mounted) return;
+    if (!await widget.security.verifyPin(current)) {
+      setState(() => _message = 'Current PIN is incorrect.');
+      return;
+    }
+    await _setPin();
+  }
+
+  Future<void> _toggleBiometric(bool enabled) async {
+    setState(() => _busy = true);
+    try {
+      await widget.security.setBiometricEnabled(enabled);
+      if (mounted) {
+        setState(() => _message =
+            enabled ? 'Biometric unlock enabled.' : 'Biometric unlock disabled.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _message =
+            error.toString().replaceFirst('Bad state: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _removePin() async {
+    final pin = await _askPin('Confirm current PIN');
+    if (pin == null || !mounted) return;
+    if (!await widget.security.verifyPin(pin)) {
+      setState(() => _message = 'Current PIN is incorrect.');
+      return;
+    }
+    await widget.security.disablePin();
+    if (mounted) setState(() => _message = 'App lock disabled.');
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      const Text('App Security', style: TextStyle(
+        color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      const Text('PIN verifier and security preferences are stored using Android secure storage.',
+        style: TextStyle(color: Colors.white70)),
+      const SizedBox(height: 12),
+      Card(child: ListTile(
+        leading: const Icon(Icons.password),
+        title: Text(widget.security.hasPin ? 'Change app PIN' : 'Set app PIN'),
+        subtitle: Text(widget.security.hasPin ? 'PIN protection is enabled' : 'Create a 4–8 digit PIN'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _busy ? null : (widget.security.hasPin ? _changePin : _setPin),
+      )),
+      if (widget.security.hasPin)
+        Card(child: ListTile(
+          leading: const Icon(Icons.delete_outline),
+          title: const Text('Disable app lock'),
+          subtitle: const Text('Remove PIN and biometric lock'),
+          onTap: _busy ? null : _removePin,
+        )),
+      if (widget.security.hasPin)
+        Card(child: FutureBuilder<bool>(
+          future: widget.security.canUseBiometrics(),
+          builder: (context, snapshot) => SwitchListTile(
+            secondary: const Icon(Icons.fingerprint),
+            title: const Text('Biometric unlock'),
+            subtitle: Text(snapshot.data == true
+              ? 'Use supported fingerprint or face authentication'
+              : 'No supported biometric enrolled on this device'),
+            value: widget.security.biometricEnabled,
+            onChanged: _busy || snapshot.data != true ? null : _toggleBiometric,
+          ),
+        )),
+      if (_busy) const Padding(
+        padding: EdgeInsets.all(12),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      if (_message != null)
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Text(_message!, style: const TextStyle(color: Colors.white)),
+        )),
+      const SizedBox(height: 12),
+      const Text('Important: this update protects app access. Existing finance records are still stored in SharedPreferences and are not yet encrypted at rest. Encrypted data storage and password-protected backup are a separate security stage.',
+        style: TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+    ],
+  );
 }
 
 Widget _hero(BuildContext context, {required Widget child}) => Container(
