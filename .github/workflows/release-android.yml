@@ -53,7 +53,7 @@ jobs:
           if 'compileSdkVersion flutter.compileSdkVersion' in build:
               build = build.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 35', 1)
           else:
-              build, count = re.subn(r'compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|\\d+)', 'compileSdk = 35', build, count=1)
+              build, count = re.subn(r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)', 'compileSdk = 35', build, count=1)
               if count != 1:
                   raise SystemExit('Could not set compileSdk to 35')
           if 'signingConfigs {' not in build:
