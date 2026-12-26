@@ -75,7 +75,7 @@ class AppSecurity {
         0;
     final attempts = previous + 1;
     const delays = [2, 5, 15, 30, 60];
-    final seconds = delays[(attempts - 1).clamp(0, delays.length - 1)];
+    final seconds = delays[(attempts - 1).clamp(0, delays.length - 1).toInt()];
     final until = DateTime.now().add(Duration(seconds: seconds));
     await _storage.write(key: _failedAttemptsKey, value: '$attempts');
     await _storage.write(
