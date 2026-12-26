@@ -37,6 +37,8 @@ void main() {
     expect(find.text('App Lock'), findsOneWidget);
     expect(find.text('Reminder'), findsOneWidget);
     expect(find.text('Font Size'), findsOneWidget);
+    await tester.ensureVisible(find.text('UI Themes'));
+    await tester.pumpAndSettle();
     expect(find.text('UI Themes'), findsOneWidget);
   });
 
@@ -61,6 +63,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Font Size'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Font Size'));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
@@ -68,6 +72,8 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('UI Themes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('UI Themes'));
     await tester.pumpAndSettle();
