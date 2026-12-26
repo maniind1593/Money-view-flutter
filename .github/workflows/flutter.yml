@@ -58,7 +58,7 @@ jobs:
                   'compileOptions {\n        coreLibraryDesugaringEnabled true',
                   1,
               )
-          if 'coreLibraryDesugaring' not in build:
+          if "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs" not in build:
               dependency = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
               if 'dependencies {' in build:
                   build = build.replace('dependencies {', 'dependencies {\n    ' + dependency, 1)
