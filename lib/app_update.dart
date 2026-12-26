@@ -1,15 +1,14 @@
 import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
+import 'update_file_stub.dart'
+    if (dart.library.io) 'update_file_io.dart' as update_file;
 
 class AppUpdateService extends ChangeNotifier {
   static const _latestReleaseApi =
@@ -75,7 +74,7 @@ class AppUpdateService extends ChangeNotifier {
         },
       ).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
-        throw HttpException('GitHub returned ${response.statusCode}.');
+        throw StateError('GitHub returned ${response.statusCode}.');
       }
       final release = jsonDecode(response.body) as Map<String, dynamic>;
       final tag = (release['tag_name'] ?? '').toString();
@@ -139,13 +138,11 @@ class AppUpdateService extends ChangeNotifier {
             const Duration(minutes: 3),
           );
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
-        throw HttpException('APK download failed (${response.statusCode}).');
+        throw StateError('APK download failed (${response.statusCode}).');
       }
-      final directory = await getApplicationSupportDirectory();
-      final file = File('${directory.path}/pocket-money-update.apk');
-      await file.writeAsBytes(response.bodyBytes, flush: true);
+      final filePath = await update_file.saveDownloadedApk(response.bodyBytes);
       final result = await OpenFilex.open(
-        file.path,
+        filePath,
         type: 'application/vnd.android.package-archive',
       );
       if (result.type != ResultType.done) {
