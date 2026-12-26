@@ -65,11 +65,12 @@ class AppUpdateService extends ChangeNotifier {
       final tag = (release['tag_name'] ?? '').toString();
       final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
       final assets = (release['assets'] as List<dynamic>? ?? []);
-      final apk = assets.cast<Map<String, dynamic>>().where((asset) {
+      final apkAssets = assets.cast<Map<String, dynamic>>().where((asset) {
         final name = (asset['name'] ?? '').toString().toLowerCase();
         return name.endsWith('.apk') &&
             (asset['browser_download_url'] is String);
-      }).firstOrNull;
+      }).toList();
+      final apk = apkAssets.isEmpty ? null : apkAssets.first;
 
       latestVersion = version;
       releaseNotes = (release['body'] ?? '').toString().trim();
