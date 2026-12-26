@@ -48,26 +48,26 @@ class LedgerEntry {
   final double originalAmount;
 
   Map<String, Object?> toJson() => {
-    'id': id,
-    'date': date,
-    'amount': amount,
-    'category': category,
-    'note': note,
-    'income': income,
-    'currency': currency,
-    'originalAmount': originalAmount,
-  };
+        'id': id,
+        'date': date,
+        'amount': amount,
+        'category': category,
+        'note': note,
+        'income': income,
+        'currency': currency,
+        'originalAmount': originalAmount,
+      };
 
   factory LedgerEntry.fromJson(Map<String, dynamic> json) => LedgerEntry(
-    id: json['id'] as String,
-    date: json['date'] as String,
-    amount: (json['amount'] as num).toDouble(),
-    category: json['category'] as String? ?? 'Other',
-    note: json['note'] as String? ?? '',
-    income: json['income'] as bool? ?? false,
-    currency: json['currency'] as String? ?? 'INR',
-    originalAmount: (json['originalAmount'] as num?)?.toDouble() ?? 0,
-  );
+        id: json['id'] as String,
+        date: json['date'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        category: json['category'] as String? ?? 'Other',
+        note: json['note'] as String? ?? '',
+        income: json['income'] as bool? ?? false,
+        currency: json['currency'] as String? ?? 'INR',
+        originalAmount: (json['originalAmount'] as num?)?.toDouble() ?? 0,
+      );
 }
 
 class SavingGoal {
@@ -84,18 +84,18 @@ class SavingGoal {
   final double saved;
 
   Map<String, Object?> toJson() => {
-    'id': id,
-    'name': name,
-    'target': target,
-    'saved': saved,
-  };
+        'id': id,
+        'name': name,
+        'target': target,
+        'saved': saved,
+      };
 
   factory SavingGoal.fromJson(Map<String, dynamic> json) => SavingGoal(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    target: (json['target'] as num).toDouble(),
-    saved: (json['saved'] as num?)?.toDouble() ?? 0,
-  );
+        id: json['id'] as String,
+        name: json['name'] as String,
+        target: (json['target'] as num).toDouble(),
+        saved: (json['saved'] as num?)?.toDouble() ?? 0,
+      );
 }
 
 class RecurringBill {
@@ -112,18 +112,18 @@ class RecurringBill {
   final int day;
 
   Map<String, Object?> toJson() => {
-    'id': id,
-    'name': name,
-    'amount': amount,
-    'day': day,
-  };
+        'id': id,
+        'name': name,
+        'amount': amount,
+        'day': day,
+      };
 
   factory RecurringBill.fromJson(Map<String, dynamic> json) => RecurringBill(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    amount: (json['amount'] as num).toDouble(),
-    day: (json['day'] as num).toInt(),
-  );
+        id: json['id'] as String,
+        name: json['name'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        day: (json['day'] as num).toInt(),
+      );
 }
 
 class Remittance {
@@ -146,22 +146,22 @@ class Remittance {
   double get received => sar * rate;
 
   Map<String, Object?> toJson() => {
-    'id': id,
-    'date': date,
-    'sar': sar,
-    'rate': rate,
-    'fee': fee,
-    'note': note,
-  };
+        'id': id,
+        'date': date,
+        'sar': sar,
+        'rate': rate,
+        'fee': fee,
+        'note': note,
+      };
 
   factory Remittance.fromJson(Map<String, dynamic> json) => Remittance(
-    id: json['id'] as String,
-    date: json['date'] as String,
-    sar: (json['sar'] as num).toDouble(),
-    rate: (json['rate'] as num).toDouble(),
-    fee: (json['fee'] as num?)?.toDouble() ?? 0,
-    note: json['note'] as String? ?? '',
-  );
+        id: json['id'] as String,
+        date: json['date'] as String,
+        sar: (json['sar'] as num).toDouble(),
+        rate: (json['rate'] as num).toDouble(),
+        fee: (json['fee'] as num?)?.toDouble() ?? 0,
+        note: json['note'] as String? ?? '',
+      );
 }
 
 class MoneyStore extends ChangeNotifier {
@@ -222,15 +222,15 @@ class MoneyStore extends ChangeNotifier {
   }
 
   String exportBackup() => jsonEncode({
-    'version': 1,
-    'entries': entries.map((item) => item.toJson()).toList(),
-    'goals': goals.map((item) => item.toJson()).toList(),
-    'bills': bills.map((item) => item.toJson()).toList(),
-    'remittances': remittances.map((item) => item.toJson()).toList(),
-    'budget': budget,
-    'rate': rate,
-    'darkMode': darkMode,
-  });
+        'version': 1,
+        'entries': entries.map((item) => item.toJson()).toList(),
+        'goals': goals.map((item) => item.toJson()).toList(),
+        'bills': bills.map((item) => item.toJson()).toList(),
+        'remittances': remittances.map((item) => item.toJson()).toList(),
+        'budget': budget,
+        'rate': rate,
+        'darkMode': darkMode,
+      });
 
   Future<void> importBackup(String text) async {
     final decoded = jsonDecode(text.replaceFirst('\uFEFF', ''));
@@ -257,18 +257,18 @@ class MoneyStore extends ChangeNotifier {
       final oldCategory = raw[legacy ? 'c' : 'category']?.toString() ?? 'other';
       final category = legacy
           ? const {
-                  'food': 'Food',
-                  'tea': 'Tea',
-                  'move': 'Travel',
-                  'fuel': 'Fuel',
-                  'shop': 'Groceries',
-                  'bill': 'Bills',
-                  'buy': 'Shopping',
-                  'care': 'Health',
-                  'sal': 'Salary',
-                  'other': 'Other',
-                }[oldCategory] ??
-                'Other'
+                'food': 'Food',
+                'tea': 'Tea',
+                'move': 'Travel',
+                'fuel': 'Fuel',
+                'shop': 'Groceries',
+                'bill': 'Bills',
+                'buy': 'Shopping',
+                'care': 'Health',
+                'sal': 'Salary',
+                'other': 'Other',
+              }[oldCategory] ??
+              'Other'
           : oldCategory;
       final currency = raw[legacy ? 'u' : 'currency']?.toString() ?? 'INR';
       final original = raw[legacy ? 'o' : 'originalAmount'];
@@ -281,9 +281,8 @@ class MoneyStore extends ChangeNotifier {
           note: (raw[legacy ? 'n' : 'note'] ?? '').toString(),
           income: legacy ? raw['t'] == 'inc' : raw['income'] == true,
           currency: currency == 'SAR' ? 'SAR' : 'INR',
-          originalAmount: original is num
-              ? original.toDouble()
-              : amount.toDouble(),
+          originalAmount:
+              original is num ? original.toDouble() : amount.toDouble(),
         ),
       );
     }
@@ -297,16 +296,15 @@ class MoneyStore extends ChangeNotifier {
             final paid = raw['paid'];
             final saved = paid is Map
                 ? paid.values.whereType<num>().fold<double>(
-                    0,
-                    (total, amount) => total + amount.toDouble(),
-                  )
+                      0,
+                      (total, amount) => total + amount.toDouble(),
+                    )
                 : (raw['saved'] as num?)?.toDouble() ?? 0;
             return SavingGoal(
               id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
                   .toString(),
               name: (raw['name'] ?? 'Savings goal').toString(),
-              target:
-                  ((legacy ? raw['price'] ?? raw['loan'] : raw['target'])
+              target: ((legacy ? raw['price'] ?? raw['loan'] : raw['target'])
                           as num?)
                       ?.toDouble() ??
                   0,
@@ -322,45 +320,43 @@ class MoneyStore extends ChangeNotifier {
     final rawBills = decoded['bills'] ?? decoded['rec'];
     bills = rawBills is List
         ? rawBills
-              .whereType<Map<String, dynamic>>()
-              .map((raw) {
-                final legacy = decoded.containsKey('e');
-                final amount = raw[legacy ? 'amt' : 'amount'];
-                return RecurringBill(
-                  id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
-                      .toString(),
-                  name: (raw['name'] ?? 'Recurring bill').toString(),
-                  amount: amount is num ? amount.toDouble() : 0,
-                  day: ((raw['day'] as num?)?.toInt() ?? 1)
-                      .clamp(1, 31)
-                      .toInt(),
-                );
-              })
-              .where((bill) => bill.amount > 0)
-              .toList()
+            .whereType<Map<String, dynamic>>()
+            .map((raw) {
+              final legacy = decoded.containsKey('e');
+              final amount = raw[legacy ? 'amt' : 'amount'];
+              return RecurringBill(
+                id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
+                    .toString(),
+                name: (raw['name'] ?? 'Recurring bill').toString(),
+                amount: amount is num ? amount.toDouble() : 0,
+                day: ((raw['day'] as num?)?.toInt() ?? 1).clamp(1, 31).toInt(),
+              );
+            })
+            .where((bill) => bill.amount > 0)
+            .toList()
         : [];
 
     final rawRemittances = decoded['remittances'] ?? decoded['rm'];
     remittances = rawRemittances is List
         ? rawRemittances
-              .whereType<Map<String, dynamic>>()
-              .map((raw) {
-                final legacy = decoded.containsKey('e');
-                final sar = raw[legacy ? 'sar' : 'sar'];
-                final itemRate = raw['rate'];
-                return Remittance(
-                  id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
-                      .toString(),
-                  date: (raw[legacy ? 'd' : 'date'] ?? dayKey(DateTime.now()))
-                      .toString(),
-                  sar: sar is num ? sar.toDouble() : 0,
-                  rate: itemRate is num ? itemRate.toDouble() : rate,
-                  fee: (raw['fee'] as num?)?.toDouble() ?? 0,
-                  note: (raw[legacy ? 'n' : 'note'] ?? '').toString(),
-                );
-              })
-              .where((item) => item.sar > 0 && item.rate > 0)
-              .toList()
+            .whereType<Map<String, dynamic>>()
+            .map((raw) {
+              final legacy = decoded.containsKey('e');
+              final sar = raw[legacy ? 'sar' : 'sar'];
+              final itemRate = raw['rate'];
+              return Remittance(
+                id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
+                    .toString(),
+                date: (raw[legacy ? 'd' : 'date'] ?? dayKey(DateTime.now()))
+                    .toString(),
+                sar: sar is num ? sar.toDouble() : 0,
+                rate: itemRate is num ? itemRate.toDouble() : rate,
+                fee: (raw['fee'] as num?)?.toDouble() ?? 0,
+                note: (raw[legacy ? 'n' : 'note'] ?? '').toString(),
+              );
+            })
+            .where((item) => item.sar > 0 && item.rate > 0)
+            .toList()
         : [];
 
     entries = importedEntries;
@@ -475,30 +471,30 @@ class MoneyViewApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: store,
-    builder: (context, _) => MaterialApp(
-      title: 'Pocket Money',
-      debugShowCheckedModeBanner: false,
-      themeMode: store.darkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xffd99a1e),
-          surface: const Color(0xfff2f5f3),
+        animation: store,
+        builder: (context, _) => MaterialApp(
+          title: 'Pocket Money',
+          debugShowCheckedModeBanner: false,
+          themeMode: store.darkMode ? ThemeMode.dark : ThemeMode.light,
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xffd99a1e),
+              surface: const Color(0xfff2f5f3),
+            ),
+            scaffoldBackgroundColor: const Color(0xfff2f5f3),
+            useMaterial3: true,
+          ),
+          darkTheme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xffeab308),
+              brightness: Brightness.dark,
+              surface: const Color(0xff1e293b),
+            ),
+            useMaterial3: true,
+          ),
+          home: HomePage(store: store),
         ),
-        scaffoldBackgroundColor: const Color(0xfff2f5f3),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xffeab308),
-          brightness: Brightness.dark,
-          surface: const Color(0xff1e293b),
-        ),
-        useMaterial3: true,
-      ),
-      home: HomePage(store: store),
-    ),
-  );
+      );
 }
 
 class HomePage extends StatefulWidget {
@@ -525,9 +521,8 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     selectedDay = DateTime.now();
     selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
-    budgetController.text = widget.store.budget == 0
-        ? ''
-        : widget.store.budget.toStringAsFixed(0);
+    budgetController.text =
+        widget.store.budget == 0 ? '' : widget.store.budget.toStringAsFixed(0);
     exchangeRateController.text = widget.store.rate.toStringAsFixed(2);
   }
 
@@ -590,9 +585,10 @@ class _HomePageState extends State<HomePage> {
 
   Widget _todayPage() {
     final key = dayKey(selectedDay);
-    final entries =
-        widget.store.entries.where((entry) => entry.date == key).toList()
-          ..sort((a, b) => b.id.compareTo(a.id));
+    final entries = widget.store.entries
+        .where((entry) => entry.date == key)
+        .toList()
+      ..sort((a, b) => b.id.compareTo(a.id));
     final spent = entries
         .where((entry) => !entry.income)
         .fold<double>(0, (sum, entry) => sum + entry.amount);
@@ -630,9 +626,9 @@ class _HomePageState extends State<HomePage> {
                         ? 'Today, ${selectedDay.day} ${_monthName(selectedDay.month)} ${selectedDay.year}'
                         : '${selectedDay.day} ${_monthName(selectedDay.month)} ${selectedDay.year}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                   ),
                   IconButton(
                     onPressed: () => setState(
@@ -647,9 +643,9 @@ class _HomePageState extends State<HomePage> {
               Text(
                 money(spent),
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
               ),
               Text(
                 'SAR ${(spent / widget.store.rate).toStringAsFixed(2)}',
@@ -716,9 +712,9 @@ class _HomePageState extends State<HomePage> {
                   Text(
                     '${_monthName(selectedMonth.month)} ${selectedMonth.year}',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                   IconButton(
                     onPressed: () => _shiftMonth(1),
@@ -729,9 +725,9 @@ class _HomePageState extends State<HomePage> {
               Text(
                 money(expenses),
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
               ),
               const SizedBox(height: 8),
               Row(
@@ -776,8 +772,8 @@ class _HomePageState extends State<HomePage> {
                 widget.store.budget <= 0
                     ? 'Set a budget to track monthly spending.'
                     : expenses > widget.store.budget
-                    ? '${money(expenses - widget.store.budget)} over budget'
-                    : '${money(widget.store.budget - expenses)} left',
+                        ? '${money(expenses - widget.store.budget)} over budget'
+                        : '${money(widget.store.budget - expenses)} left',
               ),
             ],
           ),
@@ -800,8 +796,8 @@ class _HomePageState extends State<HomePage> {
                               child: LinearProgressIndicator(
                                 value: expenses > 0
                                     ? (item.value / expenses)
-                                          .clamp(0, 1)
-                                          .toDouble()
+                                        .clamp(0, 1)
+                                        .toDouble()
                                     : 0,
                               ),
                             ),
@@ -836,115 +832,115 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _planPage() => ListView(
-    padding: const EdgeInsets.only(bottom: 20),
-    children: [
-      _hero(
-        context,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Your goals',
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.store.goals.isEmpty
-                  ? 'Start a savings goal and track your progress.'
-                  : '${widget.store.goals.length} active goal${widget.store.goals.length == 1 ? '' : 's'}',
-              style: const TextStyle(color: Colors.white70),
-            ),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-        child: FilledButton.icon(
-          onPressed: _goalDialog,
-          icon: const Icon(Icons.flag_outlined),
-          label: const Text('Add a savings goal'),
-        ),
-      ),
-      if (widget.store.goals.isEmpty)
-        const _EmptyCard(icon: Icons.flag, title: 'No goals yet'),
-      for (final goal in widget.store.goals)
-        Card(
-          margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 20),
+        children: [
+          _hero(
+            context,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        goal.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete goal',
-                      onPressed: () => widget.store.deleteGoal(goal),
-                      icon: const Icon(Icons.delete_outline),
-                    ),
-                  ],
-                ),
-                LinearProgressIndicator(
-                  value: goal.target > 0
-                      ? (goal.saved / goal.target).clamp(0, 1).toDouble()
-                      : 0,
+                Text(
+                  'Your goals',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                Text('${money(goal.saved)} of ${money(goal.target)}'),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => _contributeDialog(goal),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add savings'),
-                  ),
+                Text(
+                  widget.store.goals.isEmpty
+                      ? 'Start a savings goal and track your progress.'
+                      : '${widget.store.goals.length} active goal${widget.store.goals.length == 1 ? '' : 's'}',
+                  style: const TextStyle(color: Colors.white70),
                 ),
               ],
             ),
           ),
-        ),
-      _sectionCard(
-        context,
-        title: 'Recurring bills',
-        trailing: IconButton(
-          tooltip: 'Add recurring bill',
-          onPressed: _billDialog,
-          icon: const Icon(Icons.add),
-        ),
-        child: widget.store.bills.isEmpty
-            ? const Text('Add rent, EMI or other monthly commitments.')
-            : Column(
-                children: [
-                  for (final bill in widget.store.bills)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.event_repeat),
-                      title: Text(bill.name),
-                      subtitle: Text('Due on day ${bill.day}'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(money(bill.amount)),
-                          IconButton(
-                            tooltip: 'Delete bill',
-                            onPressed: () => widget.store.deleteBill(bill),
-                            icon: const Icon(Icons.close),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: FilledButton.icon(
+              onPressed: _goalDialog,
+              icon: const Icon(Icons.flag_outlined),
+              label: const Text('Add a savings goal'),
+            ),
+          ),
+          if (widget.store.goals.isEmpty)
+            const _EmptyCard(icon: Icons.flag, title: 'No goals yet'),
+          for (final goal in widget.store.goals)
+            Card(
+              margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            goal.name,
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                        ],
+                        ),
+                        IconButton(
+                          tooltip: 'Delete goal',
+                          onPressed: () => widget.store.deleteGoal(goal),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
+                    ),
+                    LinearProgressIndicator(
+                      value: goal.target > 0
+                          ? (goal.saved / goal.target).clamp(0, 1).toDouble()
+                          : 0,
+                    ),
+                    const SizedBox(height: 8),
+                    Text('${money(goal.saved)} of ${money(goal.target)}'),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _contributeDialog(goal),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add savings'),
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
-      ),
-    ],
-  );
+            ),
+          _sectionCard(
+            context,
+            title: 'Recurring bills',
+            trailing: IconButton(
+              tooltip: 'Add recurring bill',
+              onPressed: _billDialog,
+              icon: const Icon(Icons.add),
+            ),
+            child: widget.store.bills.isEmpty
+                ? const Text('Add rent, EMI or other monthly commitments.')
+                : Column(
+                    children: [
+                      for (final bill in widget.store.bills)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.event_repeat),
+                          title: Text(bill.name),
+                          subtitle: Text('Due on day ${bill.day}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(money(bill.amount)),
+                              IconButton(
+                                tooltip: 'Delete bill',
+                                onPressed: () => widget.store.deleteBill(bill),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      );
 
   Widget _exchangePage() {
     return StatefulBuilder(
@@ -963,9 +959,9 @@ class _HomePageState extends State<HomePage> {
                   Text(
                     'SAR / INR',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -1208,13 +1204,11 @@ class _HomePageState extends State<HomePage> {
                 Navigator.pop(
                   dialogContext,
                   LedgerEntry(
-                    id:
-                        existing?.id ??
+                    id: existing?.id ??
                         DateTime.now().microsecondsSinceEpoch.toString(),
                     date: dayKey(date),
-                    amount: currency == 'SAR'
-                        ? value * widget.store.rate
-                        : value,
+                    amount:
+                        currency == 'SAR' ? value * widget.store.rate : value,
                     category: category,
                     note: noteController.text.trim(),
                     income: income,
@@ -1539,76 +1533,77 @@ class _HomePageState extends State<HomePage> {
 }
 
 Widget _hero(BuildContext context, {required Widget child}) => Container(
-  margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-  padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-  decoration: BoxDecoration(
-    color: const Color(0xff12263a),
-    borderRadius: BorderRadius.circular(18),
-    border: const Border(
-      bottom: BorderSide(color: Color(0xffd99a1e), width: 4),
-    ),
-  ),
-  child: child,
-);
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      decoration: BoxDecoration(
+        color: const Color(0xff12263a),
+        borderRadius: BorderRadius.circular(18),
+        border: const Border(
+          bottom: BorderSide(color: Color(0xffd99a1e), width: 4),
+        ),
+      ),
+      child: child,
+    );
 
 Widget _heroStat(String label, String value) => Expanded(
-  child: Container(
-    margin: const EdgeInsets.symmetric(horizontal: 3),
-    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
-    decoration: BoxDecoration(
-      color: Colors.white.withOpacity(.10),
-      borderRadius: BorderRadius.circular(9),
-    ),
-    child: Column(
-      children: [
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, fontSize: 11),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(.10),
+          borderRadius: BorderRadius.circular(9),
         ),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  ),
-);
+      ),
+    );
 
 Widget _sectionCard(
   BuildContext context, {
   required String title,
   required Widget child,
   Widget? trailing,
-}) => Card(
-  margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-  child: Padding(
-    padding: const EdgeInsets.all(14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+}) =>
+    Card(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (trailing != null) trailing,
+              ],
             ),
-            if (trailing != null) trailing,
+            const SizedBox(height: 10),
+            child,
           ],
         ),
-        const SizedBox(height: 10),
-        child,
-      ],
-    ),
-  ),
-);
+      ),
+    );
 
 class _EmptyCard extends StatelessWidget {
   const _EmptyCard({required this.icon, required this.title});
@@ -1617,31 +1612,32 @@ class _EmptyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          Icon(icon, size: 32, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 8),
-          Text(title),
-        ],
-      ),
-    ),
-  );
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Icon(icon,
+                  size: 32, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(height: 8),
+              Text(title),
+            ],
+          ),
+        ),
+      );
 }
 
 String _monthName(int month) => const [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-][month - 1];
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ][month - 1];
