@@ -115,7 +115,7 @@ jobs:
           settings_text = settings.read_text()
           mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
           if 'maven-central.storage-download.googleapis.com' not in settings_text:
-              settings_text = settings_text.replace('repositories {', 'repositories {\\n        ' + mirror)
+              settings_text = settings_text.replace('repositories {', 'repositories {\n        ' + mirror)
               settings.write_text(settings_text)
 
           manifest = Path('android/app/src/main/AndroidManifest.xml')
