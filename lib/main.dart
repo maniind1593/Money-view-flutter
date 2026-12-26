@@ -34,6 +34,9 @@ String monthKey(DateTime date) =>
 String money(num amount) =>
     '₹${amount.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',')}';
 
+String _clockTime(DateTime time) =>
+    '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
 class LedgerEntry {
   LedgerEntry({
     required this.id,
