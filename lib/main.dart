@@ -3,6 +3,7 @@ import 'dart:math' show log, pow;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const categories = <String, (String, IconData)>{
@@ -604,6 +605,8 @@ class _HomePageState extends State<HomePage> {
   String? moreItem;
   int reportRange = 0;
   DateTimeRange? customReportRange;
+  bool rateCheckInProgress = false;
+  String? liveRateMessage;
   late DateTime selectedDay;
   late DateTime selectedMonth;
   final budgetController = TextEditingController();
@@ -2119,12 +2122,50 @@ class _HomePageState extends State<HomePage> {
                       prefixIcon: Icon(Icons.currency_rupee),
                     ),
                     onChanged: (_) => refresh(() {}),
-                    onEditingComplete: () {
+                    onEditingComplete: () async {
                       if (enteredRate > 0 && enteredRate < 10000) {
-                        widget.store.saveRate(enteredRate);
+                        await widget.store.saveRate(enteredRate);
+                        if (!mounted) return;
+                        setState(() {
+                          liveRateMessage =
+                              'Manual rate saved · ₹${enteredRate.toStringAsFixed(2)} per SAR';
+                        });
                       }
                     },
                   ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: rateCheckInProgress ? null : _checkLiveRate,
+                    icon: rateCheckInProgress
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh),
+                    label: Text(rateCheckInProgress
+                        ? 'Checking live rate…'
+                        : 'Check live rate'),
+                  ),
+                  if (liveRateMessage != null) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        liveRateMessage!,
+                        style: TextStyle(
+                          color: rateCheckInProgress
+                              ? Colors.white70
+                              : liveRateMessage!.startsWith('Live rate')
+                                  ? accentGreen
+                                  : liveRateMessage!.startsWith('Manual rate')
+                                      ? Colors.white70
+                                      : const Color(0xffff9a9a),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   TextField(
                     controller: exchangeAmountController,
@@ -2647,6 +2688,79 @@ class _HomePageState extends State<HomePage> {
   void _updateBudget(String value) {
     final parsed = double.tryParse(value) ?? 0;
     if (parsed >= 0) widget.store.saveBudget(parsed);
+  }
+
+  Future<void> _checkLiveRate() async {
+    if (rateCheckInProgress) return;
+    setState(() {
+      rateCheckInProgress = true;
+      liveRateMessage = 'Checking live SAR/INR rate…';
+    });
+
+    try {
+      final (rate, source) = await _fetchLiveRate();
+      await widget.store.saveRate(rate);
+      exchangeRateController.text = rate.toStringAsFixed(2);
+      if (!mounted) return;
+      setState(() {
+        liveRateMessage =
+            'Live rate from $source · checked ${_clockTime(DateTime.now())}';
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        liveRateMessage =
+            'Live rate unavailable. Your saved rate (₹${widget.store.rate.toStringAsFixed(2)}) is unchanged; check your connection and try again.';
+      });
+    } finally {
+      if (mounted) setState(() => rateCheckInProgress = false);
+    }
+  }
+
+  Future<(double, String)> _fetchLiveRate() async {
+    try {
+      return await _readRate(
+        Uri.https('open.er-api.com', '/v6/latest/SAR'),
+        source: 'open.er-api.com',
+        rateMap: 'rates',
+      );
+    } on Exception {
+      return _readRate(
+        Uri.https(
+          'cdn.jsdelivr.net',
+          '/npm/@fawazahmed0/currency-api@latest/v1/currencies/sar.json',
+        ),
+        source: 'currency-api',
+        rateMap: 'sar',
+      );
+    }
+  }
+
+  Future<(double, String)> _readRate(
+    Uri uri, {
+    required String source,
+    required String rateMap,
+  }) async {
+    final response = await http.get(uri, headers: const {
+      'Accept': 'application/json'
+    }).timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) {
+      throw const FormatException(
+          'The exchange-rate service returned an error.');
+    }
+    final data = jsonDecode(response.body);
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('The exchange-rate response was invalid.');
+    }
+    final rates = data[rateMap];
+    if (rates is! Map<String, dynamic>) {
+      throw const FormatException('The SAR exchange rate was missing.');
+    }
+    final inr = rates['INR'] ?? rates['inr'];
+    if (inr is! num || !inr.isFinite || inr <= 0 || inr >= 10000) {
+      throw const FormatException('The SAR exchange rate was invalid.');
+    }
+    return (inr.toDouble(), source);
   }
 
   void _shiftMonth(int amount) {

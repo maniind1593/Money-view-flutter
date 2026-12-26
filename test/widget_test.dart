@@ -25,5 +25,9 @@ void main() {
     expect(find.text('Calculators'), findsOneWidget);
     expect(find.text('Currency Exchange'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.text('Currency Exchange'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check live rate'), findsOneWidget);
   });
 }

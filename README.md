@@ -11,14 +11,15 @@ ledger on the device and does not require an account.
 - View a dashboard, monthly/yearly/custom reports, and category budget limits.
 - Create savings goals and track contributions.
 - Track recurring bills and their due day.
-- Convert SAR to INR, save remittance history, and set the exchange rate.
+- Convert SAR to INR, check live rates, save remittance history, and set a manual rate.
 - Use SIP, EMI, interest, and savings calculators from the More menu.
 - Switch between light and dark themes.
 - Export a JSON backup or restore a backup from this app or the previous web app.
 
-Exchange rates are entered manually; the previous web app's live-rate fetch,
-voice input, biometric/PIN lock, scheduled notifications, and detailed SIP/loan
-planner are not part of this initial Flutter port.
+The live SAR/INR check uses public exchange-rate services and keeps the last
+saved rate if both services are unavailable. Voice input, biometric/PIN lock,
+scheduled notifications, and the detailed SIP/loan planner are not part of
+this initial Flutter port.
 
 ## Run on Android
 
