@@ -3137,7 +3137,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(onPressed: () {
-            if (RegExp(r'^\\d{4,8} {required Widget child}) => Container(
+            if (RegExp(r'^\d{4,8} {required Widget child}) => Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
       decoration: BoxDecoration(
