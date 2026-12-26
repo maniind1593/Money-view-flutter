@@ -8,9 +8,11 @@ ledger on the device and does not require an account.
 - Track daily INR or SAR income and expenses, with categories, notes, editing,
   and deletion.
 - Review monthly income, expenses, balance, category totals, and a budget.
+- View a dashboard, monthly/yearly/custom reports, and category budget limits.
 - Create savings goals and track contributions.
 - Track recurring bills and their due day.
 - Convert SAR to INR, save remittance history, and set the exchange rate.
+- Use SIP, EMI, interest, and savings calculators from the More menu.
 - Switch between light and dark themes.
 - Export a JSON backup or restore a backup from this app or the previous web app.
 
@@ -20,17 +22,19 @@ planner are not part of this initial Flutter port.
 
 ## Run on Android
 
-Install Flutter 3.19 or later, then generate the Android runner once and launch:
+Install Flutter 3.19 or later, then generate the Android and web runners once:
 
 ```sh
-flutter create --platforms=android --project-name=money_view_flutter .
+flutter create --platforms=android,web --project-name=money_view_flutter .
 flutter pub get
-flutter run
+flutter run -d chrome
 ```
 
-Create a release APK with `flutter build apk --release`. Your local app data is
-stored using Android's shared preferences. Use **Backup and restore** in the
-app bar to copy a backup before moving or reinstalling the app.
+Run on Android with `flutter run`, or create release builds with
+`flutter build apk --release` and `flutter build web --release`. CI uploads the
+Android APK and web preview as workflow artifacts. App data is stored locally
+using shared preferences. Use **More → Backup & Restore** to copy a backup
+before moving or reinstalling the app.
 
 ## Restore from the web app
 
