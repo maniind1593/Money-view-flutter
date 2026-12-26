@@ -1,0 +1,53 @@
+name: Generate Android Signing Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate password secret
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Create the ANDROID_KEYSTORE_PASSWORD Actions secret first."
+            exit 1
+          fi
+          if [ "${#KEYSTORE_PASSWORD}" -lt 20 ]; then
+            echo "::error::Use a password with at least 20 characters."
+            exit 1
+          fi
+
+      - name: Generate and encrypt persistent keystore
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p signing-output
+          keytool -genkeypair -v \
+            -keystore signing-output/upload-keystore.jks \
+            -storetype JKS \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEYSTORE_PASSWORD" \
+            -alias pocketmoney \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Pocket Money, OU=Android, O=Personal, L=NA, ST=NA, C=SA"
+          openssl enc -aes-256-cbc -pbkdf2 -salt \
+            -in signing-output/upload-keystore.jks \
+            -out signing-output/upload-keystore.jks.enc \
+            -pass env:KEYSTORE_PASSWORD
+          rm signing-output/upload-keystore.jks
+          printf '%s\n' 'Alias: pocketmoney' 'Store password: ANDROID_KEYSTORE_PASSWORD secret' 'Key password: same as store password' > signing-output/KEY-INFO.txt
+
+      - name: Upload encrypted keystore (1 day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-android-signing-keystore
+          path: signing-output/
+          retention-days: 1
+          if-no-files-found: error
