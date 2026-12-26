@@ -42,6 +42,14 @@ jobs:
           if gradle is None:
               raise SystemExit('Android Gradle file not found')
           build = gradle.read_text()
+          if 'keystoreProperties' not in build:
+              build = build.replace('android {', '''def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('key.properties')
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+
+          android {''', 1)
           if 'compileSdkVersion flutter.compileSdkVersion' in build:
               build = build.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 35', 1)
           else:
