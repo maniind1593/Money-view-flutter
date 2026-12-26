@@ -8,6 +8,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
 
 class AppUpdateService extends ChangeNotifier {
   static const _latestReleaseApi =
@@ -38,6 +39,16 @@ class AppUpdateService extends ChangeNotifier {
     await _notifications.initialize(
       const InitializationSettings(android: android),
     );
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await Workmanager().initialize(updateCallbackDispatcher);
+      await Workmanager().registerPeriodicTask(
+        'pocket-money-update-check',
+        'checkForPocketMoneyUpdate',
+        frequency: const Duration(hours: 12),
+        constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingWorkPolicy.keep,
+      );
+    }
     final androidPlugin = _notifications
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
@@ -147,7 +158,10 @@ class AppUpdateService extends ChangeNotifier {
     }
   }
 
-  int _compareVersions(String left, String right) {
+  int _compareVersions(String left, String right) => compareAppVersions(left, right);
+}
+
+int compareAppVersions(String left, String right) {
     List<int> parts(String value) => value
         .split('+')
         .first
@@ -165,4 +179,64 @@ class AppUpdateService extends ChangeNotifier {
     }
     return 0;
   }
+
+@pragma('vm:entry-point')
+void updateCallbackDispatcher() {
+  WidgetsFlutterBinding.ensureInitialized();
+  Workmanager().executeTask((task, inputData) async {
+    try {
+      final response = await http.get(
+        Uri.parse(
+          'https://api.github.com/repos/maniind1593/Money-view-flutter/releases/latest',
+        ),
+        headers: const {
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      ).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return true;
+
+      final release = jsonDecode(response.body) as Map<String, dynamic>;
+      final tag = (release['tag_name'] ?? '').toString();
+      final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
+      final package = await PackageInfo.fromPlatform();
+      if (compareAppVersions(version, package.version) <= 0) return true;
+
+      final assets = (release['assets'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>();
+      final hasApk = assets.any((asset) =>
+          (asset['name'] ?? '').toString().toLowerCase().endsWith('.apk') &&
+          asset['browser_download_url'] is String);
+      if (!hasApk) return true;
+
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString('last_update_notification_tag') == tag) return true;
+
+      final notifications = FlutterLocalNotificationsPlugin();
+      await notifications.initialize(
+        const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        ),
+      );
+      await notifications.show(
+        7201,
+        'Pocket Money update available',
+        'Version $version is ready. Open the app to download and install.',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'app_updates',
+            'App updates',
+            channelDescription:
+                'Notifications when a new app version is available',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+      );
+      await prefs.setString('last_update_notification_tag', tag);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
 }
