@@ -1,7 +1,7 @@
 name: money_view_flutter
 description: A private, offline-first Flutter expense tracker.
 publish_to: none
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
