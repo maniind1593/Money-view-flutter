@@ -3113,7 +3113,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
         return;
       }
       setState(() {
-        _lockoutSeconds = (_lockoutSeconds - 1).clamp(0, 60);
+        _lockoutSeconds = (_lockoutSeconds - 1).clamp(0, 60).toInt();
         _error = _lockoutSeconds > 0
             ? 'Too many incorrect attempts. Try again in $_lockoutSeconds seconds.'
             : 'You can try your PIN again.';
