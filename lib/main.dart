@@ -1398,15 +1398,33 @@ class _HomePageState extends State<HomePage> {
       );
 
   Widget _morePage() {
-    if (moreItem == 'Goals') return _planPage();
-    if (moreItem == 'Currency Exchange') return _exchangePage();
-    if (moreItem == 'Calculators') return _calculatorPage();
-    if (moreItem == 'Settings') return _settingsPage();
-    if (moreItem == 'App Lock') return SecuritySettingsPage(security: widget.security);
-    if (moreItem == 'Backup & Restore') return _backupPage();
-    if (moreItem == 'Reminder') return _reminderPage();
-    if (moreItem == 'Font Size') return _fontSizePage();
-    if (moreItem == 'UI Themes') return _uiThemesPage();
+    if (moreItem == 'Goals') {
+      return _planPage();
+    }
+    if (moreItem == 'Currency Exchange') {
+      return _exchangePage();
+    }
+    if (moreItem == 'Calculators') {
+      return _calculatorPage();
+    }
+    if (moreItem == 'Settings') {
+      return _settingsPage();
+    }
+    if (moreItem == 'App Lock') {
+      return SecuritySettingsPage(security: widget.security);
+    }
+    if (moreItem == 'Backup & Restore') {
+      return _backupPage();
+    }
+    if (moreItem == 'Reminder') {
+      return _reminderPage();
+    }
+    if (moreItem == 'Font Size') {
+      return _fontSizePage();
+    }
+    if (moreItem == 'UI Themes') {
+      return _uiThemesPage();
+    }
 
     final menu = [
       (
