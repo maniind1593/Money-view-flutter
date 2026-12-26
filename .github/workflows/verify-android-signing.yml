@@ -106,6 +106,18 @@ jobs:
               build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
           gradle.write_text(build)
 
+          # Add a reliable Maven Central mirror to avoid transient/region-specific
+          # resolution failures for Android Gradle Plugin dependencies.
+          settings_files = list(Path('android').glob('settings.gradle*'))
+          if len(settings_files) != 1:
+              raise SystemExit(f'Expected one Android settings file, found {len(settings_files)}')
+          settings = settings_files[0]
+          settings_text = settings.read_text()
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          if 'maven-central.storage-download.googleapis.com' not in settings_text:
+              settings_text = settings_text.replace('repositories {', 'repositories {\\n        ' + mirror)
+              settings.write_text(settings_text)
+
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           xml = manifest.read_text()
           for permission in (
