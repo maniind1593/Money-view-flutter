@@ -49,7 +49,7 @@ jobs:
           build = gradle.read_text()
 
           if gradle.suffix == '.kts':
-              imports = 'import java.util.Properties\\nimport java.io.FileInputStream\\n\\n'
+              imports = 'import java.util.Properties\nimport java.io.FileInputStream\n\n'
               if 'import java.util.Properties' not in build:
                   build = imports + build
               if 'keystoreProperties' not in build:
@@ -58,8 +58,8 @@ jobs:
                       raise SystemExit('Kotlin Gradle plugins block not found')
                   build = build.replace(marker, marker, 1)
                   end = build.find('}', build.find(marker)) + 1
-                  build = build[:end] + '\\n\\nval keystoreProperties = Properties()\\nval keystorePropertiesFile = rootProject.file("key.properties")\\nif (keystorePropertiesFile.exists()) {\\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\\n}\\n' + build[end:]
-              build, count = re.subn(r'compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|\\d+)', 'compileSdk = 35', build, count=1)
+                  build = build[:end] + '\n\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n}\n' + build[end:]
+              build, count = re.subn(r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)', 'compileSdk = 35', build, count=1)
               if count != 1:
                   raise SystemExit('Could not set Kotlin compileSdk to 35')
               signing = """    signingConfigs {
@@ -72,11 +72,11 @@ jobs:
               }
 
           """
-              build = re.sub(r'    signingConfigs \\{[\\s\\S]*?\\n    \\}\\n(?=    buildTypes \\{)', '', build, count=1)
+              build = re.sub(r'    signingConfigs \{[\s\S]*?\n    \}\n(?=    buildTypes \{)', '', build, count=1)
               build = build.replace('    buildTypes {', signing + '    buildTypes {', 1)
-              build = re.sub(r'signingConfig\\s*=\\s*signingConfigs\\.getByName\\(["\\']debug["\\']\\)', 'signingConfig = signingConfigs.getByName("release")', build)
+              build = re.sub(r'signingConfig\s*=\s*signingConfigs\.getByName\(["\']debug["\']\)', 'signingConfig = signingConfigs.getByName("release")', build)
               if 'signingConfig = signingConfigs.getByName("release")' not in build:
-                  build = build.replace('release {', 'release {\\n            signingConfig = signingConfigs.getByName("release")', 1)
+                  build = build.replace('release {', 'release {\n            signingConfig = signingConfigs.getByName("release")', 1)
           else:
               if 'keystoreProperties' not in build:
                   build = build.replace('android {', """def keystoreProperties = new Properties()
@@ -86,9 +86,9 @@ jobs:
           }
 
           android {""", 1)
-              build, count = re.subn(r'compileSdkVersion flutter\\.compileSdkVersion', 'compileSdkVersion 35', build, count=1)
+              build, count = re.subn(r'compileSdkVersion flutter\.compileSdkVersion', 'compileSdkVersion 35', build, count=1)
               if count == 0:
-                  build, count = re.subn(r'compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|\\d+)', 'compileSdk = 35', build, count=1)
+                  build, count = re.subn(r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)', 'compileSdk = 35', build, count=1)
               if count == 0 and 'compileSdkVersion 35' not in build and 'compileSdk = 35' not in build:
                   raise SystemExit('Could not set Groovy compileSdk to 35')
               signing = """    signingConfigs {
@@ -101,7 +101,7 @@ jobs:
               }
 
           """
-              build = re.sub(r'    signingConfigs \\{[\\s\\S]*?\\n    \\}\\n(?=    buildTypes \\{)', '', build, count=1)
+              build = re.sub(r'    signingConfigs \{[\s\S]*?\n    \}\n(?=    buildTypes \{)', '', build, count=1)
               build = build.replace('    buildTypes {', signing + '    buildTypes {', 1)
               build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
           gradle.write_text(build)
