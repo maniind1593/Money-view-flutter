@@ -24,6 +24,11 @@ const panelNavy = Color(0xff102344);
 const accentBlue = Color(0xff1677ff);
 const accentGreen = Color(0xff12cf79);
 const expenseOrange = Color(0xffff9e0b);
+const uiThemes = <String, (String, Color)>{
+  'blue': ('Ocean Blue', accentBlue),
+  'teal': ('Calm Teal', Color(0xff00a899)),
+  'violet': ('Royal Violet', Color(0xff9a70ff)),
+};
 
 String dayKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -191,6 +196,14 @@ class MoneyStore extends ChangeNotifier {
             {};
         rate = (data['rate'] as num?)?.toDouble() ?? 24.69;
         darkMode = data['darkMode'] as bool? ?? false;
+        final savedFontScale = data['fontScale'];
+        if (savedFontScale is num) {
+          fontScale = savedFontScale.toDouble().clamp(.85, 1.3).toDouble();
+        }
+        final savedUiTheme = data['uiTheme'];
+        if (savedUiTheme is String && uiThemes.containsKey(savedUiTheme)) {
+          uiTheme = savedUiTheme;
+        }
       } on FormatException {
         // Keep the app usable if a manually edited or old data file is malformed.
       } on TypeError {
@@ -219,6 +232,10 @@ class MoneyStore extends ChangeNotifier {
   Map<String, double> categoryBudgets = {};
   double rate = 24.69;
   bool darkMode = false;
+  double fontScale = 1;
+  String uiTheme = 'blue';
+
+  Color get themeColor => uiThemes[uiTheme]!.$2;
 
   Future<void> _save() async {
     await _prefs.setString(
@@ -232,6 +249,8 @@ class MoneyStore extends ChangeNotifier {
         'categoryBudgets': categoryBudgets,
         'rate': rate,
         'darkMode': darkMode,
+        'fontScale': fontScale,
+        'uiTheme': uiTheme,
       }),
     );
     notifyListeners();
@@ -247,6 +266,8 @@ class MoneyStore extends ChangeNotifier {
         'categoryBudgets': categoryBudgets,
         'rate': rate,
         'darkMode': darkMode,
+        'fontScale': fontScale,
+        'uiTheme': uiTheme,
       });
 
   Future<void> importBackup(String text) async {
@@ -406,6 +427,17 @@ class MoneyStore extends ChangeNotifier {
     if (decoded['rate'] is num || decoded['fx'] is num) {
       rate = ((decoded['rate'] ?? decoded['fx']) as num).toDouble();
     }
+    if (decoded['fontScale'] is num) {
+      fontScale =
+          (decoded['fontScale'] as num).toDouble().clamp(.85, 1.3).toDouble();
+    }
+    final importedUiTheme = decoded['uiTheme'];
+    if (importedUiTheme is String && uiThemes.containsKey(importedUiTheme)) {
+      uiTheme = importedUiTheme;
+    }
+    if (decoded['darkMode'] is bool) {
+      darkMode = decoded['darkMode'] as bool;
+    }
     await _save();
   }
 
@@ -441,6 +473,22 @@ class MoneyStore extends ChangeNotifier {
 
   Future<void> toggleTheme() async {
     darkMode = !darkMode;
+    await _save();
+  }
+
+  Future<void> setDarkMode(bool value) async {
+    darkMode = value;
+    await _save();
+  }
+
+  Future<void> setFontScale(double value) async {
+    fontScale = value.clamp(.85, 1.3).toDouble();
+    await _save();
+  }
+
+  Future<void> setUiTheme(String value) async {
+    if (!uiThemes.containsKey(value)) return;
+    uiTheme = value;
     await _save();
   }
 
@@ -525,13 +573,18 @@ class MoneyViewApp extends StatelessWidget {
           title: 'Pocket Money',
           debugShowCheckedModeBanner: false,
           themeMode: store.darkMode ? ThemeMode.dark : ThemeMode.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(store.fontScale)),
+            child: child ?? const SizedBox.shrink(),
+          ),
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
-              seedColor: accentBlue,
+              seedColor: store.themeColor,
               brightness: Brightness.dark,
               surface: panelNavy,
             ).copyWith(
-              primary: accentBlue,
+              primary: store.themeColor,
               secondary: accentGreen,
               surface: panelNavy,
             ),
@@ -550,11 +603,11 @@ class MoneyViewApp extends StatelessWidget {
             ),
             navigationBarTheme: NavigationBarThemeData(
               backgroundColor: const Color(0xff08172d),
-              indicatorColor: accentBlue.withOpacity(.22),
+              indicatorColor: store.themeColor.withOpacity(.22),
               labelTextStyle: WidgetStateProperty.resolveWith(
                 (states) => TextStyle(
                   color: states.contains(WidgetState.selected)
-                      ? accentBlue
+                      ? store.themeColor
                       : Colors.white60,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -563,7 +616,7 @@ class MoneyViewApp extends StatelessWidget {
               iconTheme: WidgetStateProperty.resolveWith(
                 (states) => IconThemeData(
                   color: states.contains(WidgetState.selected)
-                      ? accentBlue
+                      ? store.themeColor
                       : Colors.white60,
                 ),
               ),
@@ -572,10 +625,10 @@ class MoneyViewApp extends StatelessWidget {
           ),
           darkTheme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
-              seedColor: accentBlue,
+              seedColor: store.themeColor,
               brightness: Brightness.dark,
               surface: panelNavy,
-            ).copyWith(primary: accentBlue, secondary: accentGreen),
+            ).copyWith(primary: store.themeColor, secondary: accentGreen),
             scaffoldBackgroundColor: navy,
             appBarTheme: const AppBarTheme(
               backgroundColor: navy,
@@ -675,15 +728,12 @@ class _HomePageState extends State<HomePage> {
               onPressed: () => _entryDialog(),
               icon: const Icon(Icons.add_circle_outline),
             ),
-          IconButton(
-            tooltip: 'Toggle theme',
-            onPressed: widget.store.toggleTheme,
-            icon: Icon(
-              widget.store.darkMode
-                  ? Icons.light_mode_outlined
-                  : Icons.dark_mode_outlined,
+          if (tab == 0)
+            IconButton(
+              tooltip: 'Settings',
+              onPressed: () => _selectMore('Settings'),
+              icon: const Icon(Icons.settings_outlined),
             ),
-          ),
         ],
       ),
       body: SafeArea(child: pages[tab]),
@@ -810,7 +860,7 @@ class _HomePageState extends State<HomePage> {
           borderRadius: BorderRadius.circular(22),
           boxShadow: [
             BoxShadow(
-              color: accentBlue.withOpacity(.22),
+              color: widget.store.themeColor.withOpacity(.22),
               blurRadius: 22,
               offset: const Offset(0, 10),
             ),
@@ -1014,7 +1064,8 @@ class _HomePageState extends State<HomePage> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              _trendBar(item.$2, maximum, accentBlue),
+                              _trendBar(
+                                  item.$2, maximum, widget.store.themeColor),
                               const SizedBox(width: 3),
                               _trendBar(item.$3, maximum, expenseOrange),
                             ],
@@ -1033,12 +1084,12 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 10),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _LegendDot(color: accentBlue, label: 'Income'),
-              SizedBox(width: 18),
-              _LegendDot(color: expenseOrange, label: 'Expenses'),
+              _LegendDot(color: widget.store.themeColor, label: 'Income'),
+              const SizedBox(width: 18),
+              const _LegendDot(color: expenseOrange, label: 'Expenses'),
             ],
           ),
         ],
@@ -1217,7 +1268,7 @@ class _HomePageState extends State<HomePage> {
                                         .clamp(0, 1)
                                         .toDouble()
                                     : 0,
-                                color: accentBlue,
+                                color: widget.store.themeColor,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -1347,6 +1398,9 @@ class _HomePageState extends State<HomePage> {
     if (moreItem == 'Calculators') return _calculatorPage();
     if (moreItem == 'Settings') return _settingsPage();
     if (moreItem == 'Backup & Restore') return _backupPage();
+    if (moreItem == 'Reminder') return _reminderPage();
+    if (moreItem == 'Font Size') return _fontSizePage();
+    if (moreItem == 'UI Themes') return _uiThemesPage();
 
     final menu = [
       (
@@ -1365,31 +1419,19 @@ class _HomePageState extends State<HomePage> {
         'Currency Exchange',
         'Convert SAR and INR; save remittance history',
         Icons.currency_exchange,
-        accentBlue,
-      ),
-      (
-        'Settings',
-        'Appearance and app preferences',
-        Icons.settings_outlined,
-        const Color(0xffffc34f),
-      ),
-      (
-        'Backup & Restore',
-        'Copy a backup or restore existing data',
-        Icons.backup_outlined,
-        const Color(0xffff7183),
+        widget.store.themeColor,
       ),
     ];
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Plan more. Save more.',
+        const Text('More tools',
             style: TextStyle(
                 color: Colors.white,
                 fontSize: 22,
                 fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
-        const Text('Tools and preferences for your money journey.',
+        const Text('Calculators and currency exchange for everyday planning.',
             style: TextStyle(color: Colors.white60)),
         const SizedBox(height: 16),
         for (final item in menu)
@@ -1430,7 +1472,11 @@ class _HomePageState extends State<HomePage> {
               Icons.stacked_line_chart,
               const Color(0xff12cf79)
             ),
-            ('Loan EMI Calculator', Icons.account_balance, accentBlue),
+            (
+              'Loan EMI Calculator',
+              Icons.account_balance,
+              widget.store.themeColor
+            ),
             ('Interest Calculator', Icons.percent, const Color(0xffa486ff)),
             ('Savings Calculator', Icons.savings, expenseOrange),
           ])
@@ -1454,14 +1500,15 @@ class _HomePageState extends State<HomePage> {
   Widget _settingsPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: SwitchListTile(
-              title: const Text('Dark Mode'),
-              subtitle: const Text('Use the midnight navy theme'),
-              value: widget.store.darkMode,
-              onChanged: (_) => widget.store.toggleTheme(),
+          const Text(
+            'Preferences',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
             ),
           ),
+          const SizedBox(height: 12),
           Card(
             child: ListTile(
               leading: const Icon(Icons.backup_outlined),
@@ -1469,6 +1516,33 @@ class _HomePageState extends State<HomePage> {
               subtitle: const Text('Copy data or restore from a backup'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _selectMore('Backup & Restore'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.notifications_none),
+              title: const Text('Reminder'),
+              subtitle: const Text('View and manage recurring bill due dates'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _selectMore('Reminder'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.text_fields),
+              title: const Text('Font Size'),
+              subtitle: const Text('Choose a comfortable reading size'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _selectMore('Font Size'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('UI Themes'),
+              subtitle: const Text('Choose an accent color and dark mode'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _selectMore('UI Themes'),
             ),
           ),
           const Card(
@@ -1486,6 +1560,167 @@ class _HomePageState extends State<HomePage> {
               subtitle: Text('Offline-first personal finance tracker'),
             ),
           ),
+        ],
+      );
+
+  Widget _reminderPage() {
+    final bills = [...widget.store.bills]
+      ..sort((first, second) => first.day.compareTo(second.day));
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Recurring Bill Reminders',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Keep monthly due dates in view. These are in-app reminders; push notifications are not enabled.',
+          style: TextStyle(color: Colors.white60),
+        ),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: _billDialog,
+          icon: const Icon(Icons.add),
+          label: const Text('Add bill reminder'),
+        ),
+        const SizedBox(height: 12),
+        if (bills.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.event_available_outlined),
+              title: Text('No bill reminders yet'),
+              subtitle: Text('Add a bill to keep its monthly due date here.'),
+            ),
+          )
+        else
+          for (final bill in bills)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.event_repeat),
+                title: Text(bill.name),
+                subtitle: Text('Due on day ${bill.day} of each month'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(money(bill.amount)),
+                    IconButton(
+                      tooltip: 'Delete bill reminder',
+                      onPressed: () => widget.store.deleteBill(bill),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _fontSizePage() {
+    final sizeLabel = switch (widget.store.fontScale) {
+      < .95 => 'Small',
+      < 1.1 => 'Default',
+      < 1.25 => 'Large',
+      _ => 'Extra large',
+    };
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Font Size',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                title: const Text('Text size'),
+                subtitle: Text(sizeLabel),
+                trailing: Text('${(widget.store.fontScale * 100).round()}%'),
+              ),
+              Slider(
+                value: widget.store.fontScale,
+                min: .85,
+                max: 1.3,
+                divisions: 3,
+                label: sizeLabel,
+                onChanged: widget.store.setFontScale,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Preview text',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _uiThemesPage() => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'UI Themes',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: SwitchListTile(
+              secondary: Icon(
+                widget.store.darkMode
+                    ? Icons.dark_mode_outlined
+                    : Icons.light_mode_outlined,
+              ),
+              title: const Text('Dark appearance'),
+              subtitle: const Text('Use the midnight navy interface'),
+              value: widget.store.darkMode,
+              onChanged: widget.store.setDarkMode,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Accent color',
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+          for (final entry in uiThemes.entries)
+            Card(
+              child: RadioListTile<String>(
+                value: entry.key,
+                groupValue: widget.store.uiTheme,
+                onChanged: (value) {
+                  if (value != null) widget.store.setUiTheme(value);
+                },
+                secondary: CircleAvatar(
+                  radius: 12,
+                  backgroundColor: entry.value.$2,
+                ),
+                title: Text(entry.value.$1),
+              ),
+            ),
         ],
       );
 
@@ -1514,7 +1749,7 @@ class _HomePageState extends State<HomePage> {
 
   Color _categoryBudgetColor(String category) {
     final limit = widget.store.categoryBudgets[category] ?? 0;
-    if (limit <= 0) return accentBlue;
+    if (limit <= 0) return widget.store.themeColor;
     final spent =
         widget.store.monthCategoryTotals(selectedMonth)[category] ?? 0;
     final ratio = spent / limit;

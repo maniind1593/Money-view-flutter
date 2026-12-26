@@ -3,7 +3,7 @@ import 'package:money_view_flutter/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('shows the dashboard and screenshot-inspired navigation',
+  testWidgets('home opens settings and More contains the tool shortcuts',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
@@ -24,8 +24,63 @@ void main() {
     expect(find.text('Goals'), findsOneWidget);
     expect(find.text('Calculators'), findsOneWidget);
     expect(find.text('Currency Exchange'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Backup & Restore'), findsNothing);
 
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Backup & Restore'), findsOneWidget);
+    expect(find.text('Reminder'), findsOneWidget);
+    expect(find.text('Font Size'), findsOneWidget);
+    expect(find.text('UI Themes'), findsOneWidget);
+  });
+
+  testWidgets('settings expose bill due dates, font size, and UI themes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = MoneyStore(preferences);
+
+    await tester.pumpWidget(MoneyViewApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reminder'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recurring Bill Reminders'), findsOneWidget);
+    expect(find.textContaining('push notifications are not enabled'),
+        findsOneWidget);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Font Size'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsOneWidget);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UI Themes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calm Teal'));
+    await tester.pumpAndSettle();
+    expect(store.uiTheme, 'teal');
+  });
+
+  testWidgets('currency exchange offers the live rate check', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Currency Exchange'));
     await tester.pumpAndSettle();
     expect(find.text('Check live rate'), findsOneWidget);

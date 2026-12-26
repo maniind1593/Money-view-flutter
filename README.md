@@ -12,14 +12,16 @@ ledger on the device and does not require an account.
 - Create savings goals and track contributions.
 - Track recurring bills and their due day.
 - Convert SAR to INR, check live rates, save remittance history, and set a manual rate.
-- Use SIP, EMI, interest, and savings calculators from the More menu.
-- Switch between light and dark themes.
+- Open Settings from Home to manage backups, bill due dates, font size, and UI
+  themes.
+- Find calculators and Currency Exchange in More.
+- Choose an accent color and adjust text size for readability.
 - Export a JSON backup or restore a backup from this app or the previous web app.
 
 The live SAR/INR check uses public exchange-rate services and keeps the last
-saved rate if both services are unavailable. Voice input, biometric/PIN lock,
-scheduled notifications, and the detailed SIP/loan planner are not part of
-this initial Flutter port.
+saved rate if both services are unavailable. Bill reminders show recurring
+due dates in the app; push notifications, voice input, biometric/PIN lock, and
+the detailed SIP/loan planner are not part of this initial Flutter port.
 
 ## Run on Android
 
@@ -34,8 +36,8 @@ flutter run -d chrome
 Run on Android with `flutter run`, or create release builds with
 `flutter build apk --release` and `flutter build web --release`. CI uploads the
 Android APK and web preview as workflow artifacts. App data is stored locally
-using shared preferences. Use **More → Backup & Restore** to copy a backup
-before moving or reinstalling the app.
+using shared preferences. Use **Home → Settings → Backup & Restore** to copy a
+backup before moving or reinstalling the app.
 
 ## Restore from the web app
 
