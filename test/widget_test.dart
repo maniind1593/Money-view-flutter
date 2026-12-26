@@ -80,7 +80,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences)));
+    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences), security: AppSecurity()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
