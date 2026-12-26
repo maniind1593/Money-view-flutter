@@ -1,0 +1,163 @@
+name: Verify Android Release Signing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-signing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: Configure Android project
+        run: |
+          flutter create --platforms=android,web --project-name=money_view_flutter .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          activity = list(Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          if len(activity) != 1:
+              raise SystemExit(f'Expected one MainActivity.kt, found {len(activity)}')
+          source = activity[0].read_text()
+          if 'FlutterActivity' not in source:
+              raise SystemExit('FlutterActivity declaration not found')
+          activity[0].write_text(source.replace('FlutterActivity', 'FlutterFragmentActivity'))
+
+          gradle_files = [Path('android/app/build.gradle'), Path('android/app/build.gradle.kts')]
+          gradle = next((p for p in gradle_files if p.exists()), None)
+          if gradle is None:
+              raise SystemExit('Android Gradle file not found')
+          build = gradle.read_text()
+          if 'keystoreProperties' not in build:
+              build = build.replace('android {', """def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('key.properties')
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+
+          android {""", 1)
+          if 'compileSdkVersion flutter.compileSdkVersion' in build:
+              build = build.replace('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion 35', 1)
+          else:
+              build, count = re.subn(r'compileSdk\\s*=\\s*(?:flutter\\.compileSdkVersion|\\d+)', 'compileSdk = 35', build, count=1)
+              if count != 1:
+                  raise SystemExit('Could not set compileSdk to 35')
+          if 'signingConfigs {' not in build:
+              signing = """
+              signingConfigs {
+                  release {
+                      keyAlias keystoreProperties['keyAlias']
+                      keyPassword keystoreProperties['keyPassword']
+                      storeFile file(keystoreProperties['storeFile'])
+                      storePassword keystoreProperties['storePassword']
+                  }
+              }
+          """
+              build = build.replace('    buildTypes {', signing + '\\n    buildTypes {', 1)
+          build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+          if 'coreLibraryDesugaringEnabled' not in build:
+              build = build.replace('compileOptions {', 'compileOptions {\\n        coreLibraryDesugaringEnabled true', 1)
+          if "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs" not in build:
+              dependency = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+              if 'dependencies {' in build:
+                  build = build.replace('dependencies {', 'dependencies {\\n    ' + dependency, 1)
+              else:
+                  build += '\\n\\ndependencies {\\n    ' + dependency + '\\n}\\n'
+          gradle.write_text(build)
+
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          xml = manifest.read_text()
+          for permission in (
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.REQUEST_INSTALL_PACKAGES',
+          ):
+              if permission not in xml:
+                  xml = xml.replace(
+                      '<application',
+                      f'    <uses-permission android:name="{permission}" />' + chr(10) + '    <application',
+                      1,
+                  )
+          manifest.write_text(xml)
+          PY
+
+      - name: Validate signing secrets and configure keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required GitHub Actions secret for $name."
+              exit 1
+            fi
+          done
+          mkdir -p android/app
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          test -s android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          echo "All four signing secrets are present and the keystore decoded."
+
+      - name: Install dependencies and run checks
+        run: |
+          flutter pub get
+          dart format lib test
+          flutter analyze
+          flutter test
+
+      - name: Build signed release APK
+        run: flutter build apk --release
+
+      - name: Verify APK signature and certificate identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Android apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signer-verification.txt
+          ACTUAL="$(sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' signer-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="6f4f74fdc04f64bb4c5d9ab4b059c7e0809cc79518c50eb7614005c04f54a1c4"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::APK signing certificate fingerprint does not match the verified Pocket Money keystore."
+            exit 1
+          fi
+          cp "$APK" "build/app/outputs/flutter-apk/Pocket-Money-signed-verification.apk"
+          echo "APK signature is valid and certificate fingerprint matches the verified keystore."
+
+      - name: Upload verification APK (artifact only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-money-signed-verification-apk
+          path: build/app/outputs/flutter-apk/Pocket-Money-signed-verification.apk
+          retention-days: 3
