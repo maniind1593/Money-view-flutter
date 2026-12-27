@@ -167,23 +167,24 @@ class AppUpdateService extends ChangeNotifier {
 }
 
 int compareAppVersions(String left, String right) {
-    List<int> parts(String value) => value
-        .split('+')
-        .first
-        .split('-')
-        .first
-        .split('.')
-        .map((part) => int.tryParse(part) ?? 0)
-        .toList();
-    final a = parts(left);
-    final b = parts(right);
-    for (var i = 0; i < (a.length > b.length ? a.length : b.length); i++) {
-      final x = i < a.length ? a[i] : 0;
-      final y = i < b.length ? b[i] : 0;
-      if (x != y) return x.compareTo(y);
-    }
-    return 0;
+  List<int> parts(String value) => value
+      .replaceFirst(RegExp(r'^[vV]'), '')
+      .split('+')
+      .first
+      .split('-')
+      .first
+      .split('.')
+      .map((part) => int.tryParse(part) ?? 0)
+      .toList();
+  final a = parts(left);
+  final b = parts(right);
+  for (var i = 0; i < (a.length > b.length ? a.length : b.length); i++) {
+    final x = i < a.length ? a[i] : 0;
+    final y = i < b.length ? b[i] : 0;
+    if (x != y) return x.compareTo(y);
   }
+  return 0;
+}
 
 @pragma('vm:entry-point')
 void updateCallbackDispatcher() {
