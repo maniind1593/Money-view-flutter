@@ -27,6 +27,8 @@ const panelNavy = Color(0xff102344);
 const accentBlue = Color(0xff1677ff);
 const accentGreen = Color(0xff12cf79);
 const expenseOrange = Color(0xffff9e0b);
+const lightSurface = Color(0xfff7f9fd);
+const lightCard = Color(0xffffffff);
 const uiThemes = <String, (String, Color)>{
   'blue': ('Ocean Blue', accentBlue),
   'teal': ('Calm Teal', Color(0xff00a899)),
@@ -587,35 +589,46 @@ class MoneyViewApp extends StatelessWidget {
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
               seedColor: store.themeColor,
-              brightness: Brightness.dark,
-              surface: panelNavy,
+              brightness: Brightness.light,
+              surface: lightSurface,
             ).copyWith(
               primary: store.themeColor,
               secondary: accentGreen,
-              surface: panelNavy,
+              surface: lightSurface,
             ),
-            scaffoldBackgroundColor: navy,
-            appBarTheme: const AppBarTheme(
-              backgroundColor: navy,
-              foregroundColor: Colors.white,
+            scaffoldBackgroundColor: lightSurface,
+            appBarTheme: AppBarTheme(
+              backgroundColor: lightSurface,
+              foregroundColor: const Color(0xff14213d),
               centerTitle: false,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              titleTextStyle: const TextStyle(
+                color: Color(0xff14213d),
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             cardTheme: CardTheme(
-              color: panelNavy,
+              color: lightCard,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: Color(0xffe7ebf3)),
               ),
             ),
             navigationBarTheme: NavigationBarThemeData(
-              backgroundColor: const Color(0xff08172d),
-              indicatorColor: store.themeColor.withOpacity(.22),
+              height: 72,
+              elevation: 0,
+              backgroundColor: Colors.white,
+              indicatorColor: store.themeColor.withOpacity(.12),
+              surfaceTintColor: Colors.transparent,
               labelTextStyle: WidgetStateProperty.resolveWith(
                 (states) => TextStyle(
                   color: states.contains(WidgetState.selected)
                       ? store.themeColor
-                      : Colors.white60,
-                  fontSize: 11,
+                      : const Color(0xff7c879f),
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -623,8 +636,24 @@ class MoneyViewApp extends StatelessWidget {
                 (states) => IconThemeData(
                   color: states.contains(WidgetState.selected)
                       ? store.themeColor
-                      : Colors.white60,
+                      : const Color(0xff7c879f),
                 ),
+              ),
+            ),
+            dividerTheme: const DividerThemeData(
+              color: Color(0xffedf0f6),
+              thickness: 1,
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xffe2e7f0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xffe2e7f0)),
               ),
             ),
             useMaterial3: true,
@@ -639,12 +668,43 @@ class MoneyViewApp extends StatelessWidget {
             appBarTheme: const AppBarTheme(
               backgroundColor: navy,
               foregroundColor: Colors.white,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              titleTextStyle: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             cardTheme: CardTheme(
               color: panelNavy,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: Color(0xff1b355e)),
+              ),
+            ),
+            navigationBarTheme: NavigationBarThemeData(
+              height: 72,
+              elevation: 0,
+              backgroundColor: const Color(0xff08172d),
+              indicatorColor: store.themeColor.withOpacity(.22),
+              surfaceTintColor: Colors.transparent,
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (states) => TextStyle(
+                  color: states.contains(WidgetState.selected)
+                      ? store.themeColor
+                      : Colors.white60,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              iconTheme: WidgetStateProperty.resolveWith(
+                (states) => IconThemeData(
+                  color: states.contains(WidgetState.selected)
+                      ? store.themeColor
+                      : Colors.white60,
+                ),
               ),
             ),
             useMaterial3: true,
@@ -942,8 +1002,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xfff0f3ff),
+          color: widget.store.darkMode
+              ? const Color(0xff18304f)
+              : const Color(0xffedf3ff),
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: widget.store.darkMode
+                ? const Color(0xff254268)
+                : const Color(0xffdde7fa),
+          ),
         ),
         child: Row(
           children: [
@@ -961,15 +1028,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(color: Color(0xff4c5873))),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: widget.store.darkMode
+                          ? Colors.white70
+                          : const Color(0xff667085),
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
                       money(amount),
-                      style: const TextStyle(
-                        color: navy,
+                      style: TextStyle(
+                        color: widget.store.darkMode
+                            ? Colors.white
+                            : const Color(0xff14213d),
                         fontWeight: FontWeight.w800,
                         fontSize: 17,
                       ),
@@ -991,7 +1067,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     required VoidCallback onTap,
   }) =>
       Material(
-        color: const Color(0xffdfe8ff),
+        color: widget.store.darkMode
+            ? const Color(0xff18304f)
+            : const Color(0xffedf3ff),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
@@ -1007,20 +1085,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title,
-                          style: const TextStyle(
-                              color: navy, fontWeight: FontWeight.w700)),
+                          style: TextStyle(
+                            color: widget.store.darkMode
+                                ? Colors.white
+                                : const Color(0xff14213d),
+                            fontWeight: FontWeight.w700,
+                          )),
                       Text(amount,
-                          style: const TextStyle(
-                              color: navy,
+                          style: TextStyle(
+                              color: widget.store.darkMode
+                                  ? Colors.white
+                                  : const Color(0xff14213d),
                               fontWeight: FontWeight.w800,
                               fontSize: 18)),
                       Text(detail,
-                          style: const TextStyle(
-                              color: Color(0xff4c5873), fontSize: 12)),
+                          style: TextStyle(
+                            color: widget.store.darkMode
+                                ? Colors.white70
+                                : const Color(0xff667085),
+                            fontSize: 12,
+                          )),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: navy),
+                Icon(
+                  Icons.chevron_right,
+                  color: widget.store.darkMode
+                      ? Colors.white70
+                      : const Color(0xff14213d),
+                ),
               ],
             ),
           ),
@@ -1036,8 +1129,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Expanded(
             child: Text(title,
-                style: const TextStyle(
-                    color: Colors.white,
+                style: TextStyle(
+                    color: widget.store.darkMode
+                        ? Colors.white
+                        : const Color(0xff14213d),
                     fontSize: 17,
                     fontWeight: FontWeight.w700)),
           ),
@@ -1045,8 +1140,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             GestureDetector(
               onTap: onTap,
               child: Text(trailing,
-                  style:
-                      const TextStyle(color: Color(0xff7ab8ff), fontSize: 12)),
+                  style: TextStyle(
+                    color: widget.store.themeColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  )),
             ),
         ],
       );
@@ -1077,8 +1175,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
       decoration: BoxDecoration(
-        color: panelNavy,
-        borderRadius: BorderRadius.circular(18),
+        color: widget.store.darkMode
+            ? panelNavy
+            : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: widget.store.darkMode
+            ? null
+            : Border.all(color: const Color(0xffe7ebf3)),
+        boxShadow: widget.store.darkMode
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0f1d2b4f),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
       ),
       child: Column(
         children: [
@@ -1107,8 +1219,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         const SizedBox(height: 5),
                         Text(
                           _monthName(item.$1.month).substring(0, 3),
-                          style: const TextStyle(
-                              color: Colors.white60, fontSize: 10),
+                          style: TextStyle(
+                            color: widget.store.darkMode
+                                ? Colors.white60
+                                : const Color(0xff7c879f),
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
@@ -1145,8 +1261,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
       decoration: BoxDecoration(
-        color: panelNavy,
-        borderRadius: BorderRadius.circular(14),
+        color: widget.store.darkMode ? panelNavy : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: widget.store.darkMode
+            ? null
+            : Border.all(color: const Color(0xffe7ebf3)),
       ),
       child: ListTile(
         dense: true,
@@ -1156,11 +1275,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               : expenseOrange.withOpacity(.15),
           child: Text(category?.$1 ?? '🧾'),
         ),
-        title:
-            Text(entry.category, style: const TextStyle(color: Colors.white)),
+        title: Text(
+          entry.category,
+          style: TextStyle(
+            color: widget.store.darkMode
+                ? Colors.white
+                : const Color(0xff14213d),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         subtitle: Text(
           entry.note.isEmpty ? 'Today' : entry.note,
-          style: const TextStyle(color: Colors.white54),
+          style: TextStyle(
+            color: widget.store.darkMode
+                ? Colors.white54
+                : const Color(0xff7c879f),
+          ),
         ),
         trailing: Text(
           '${entry.income ? '+' : '-'}${money(entry.amount)}',
@@ -1176,10 +1306,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _darkMessageCard(String message) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: panelNavy,
+          color: widget.store.darkMode ? panelNavy : Colors.white,
           borderRadius: BorderRadius.circular(16),
+          border: widget.store.darkMode
+              ? null
+              : Border.all(color: const Color(0xffe7ebf3)),
         ),
-        child: Text(message, style: const TextStyle(color: Colors.white70)),
+        child: Text(
+          message,
+          style: TextStyle(
+            color: widget.store.darkMode
+                ? Colors.white70
+                : const Color(0xff667085),
+          ),
+        ),
       );
 
   Widget _reportsPage() {
@@ -3638,7 +3778,12 @@ class _LegendDot extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(label,
-              style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              style: TextStyle(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white70
+                    : const Color(0xff667085),
+                fontSize: 12,
+              )),
         ],
       );
 }
