@@ -73,8 +73,15 @@ class AppUpdateService extends ChangeNotifier {
           'X-GitHub-Api-Version': '2022-11-28',
         },
       ).timeout(const Duration(seconds: 20));
+      if (response.statusCode == 404 || response.statusCode == 403) {
+        throw StateError(
+          'GitHub Releases are not publicly accessible (HTTP ${response.statusCode}). '
+          'If this repository is private, the in-app updater cannot read its releases. '
+          'A secure public release feed or an authenticated backend is required.',
+        );
+      }
       if (response.statusCode != 200) {
-        throw StateError('GitHub returned ${response.statusCode}.');
+        throw StateError('GitHub returned HTTP ${response.statusCode}.');
       }
       final release = jsonDecode(response.body) as Map<String, dynamic>;
       final tag = (release['tag_name'] ?? '').toString();
