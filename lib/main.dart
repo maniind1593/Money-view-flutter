@@ -597,9 +597,9 @@ class MoneyViewApp extends StatelessWidget {
               surface: lightSurface,
             ),
             scaffoldBackgroundColor: lightSurface,
-            appBarTheme: AppBarTheme(
+            appBarTheme: const AppBarTheme(
               backgroundColor: lightSurface,
-              foregroundColor: const Color(0xff14213d),
+              foregroundColor: Color(0xff14213d),
               centerTitle: false,
               elevation: 0,
               scrolledUnderElevation: 0,
