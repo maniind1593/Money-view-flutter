@@ -603,7 +603,7 @@ class MoneyViewApp extends StatelessWidget {
               centerTitle: false,
               elevation: 0,
               scrolledUnderElevation: 0,
-              titleTextStyle: const TextStyle(
+              titleTextStyle: TextStyle(
                 color: Color(0xff14213d),
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
