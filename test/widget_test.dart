@@ -153,9 +153,9 @@ void main() {
 
     await tester.tap(find.text('Add debt record'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Person / lender'), 'Ravi');
-    await tester.enterText(find.widgetWithText(TextField, 'Amount (₹)'), '500');
-    await tester.enterText(find.widgetWithText(TextField, 'Due date (YYYY-MM-DD)'), '2027-01-15');
+    await tester.enterText(find.byType(TextField).at(0), 'Ravi');
+    await tester.enterText(find.byType(TextField).at(1), '500');
+    await tester.enterText(find.byType(TextField).at(2), '2027-01-15');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
