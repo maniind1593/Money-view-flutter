@@ -152,6 +152,6 @@ void main() {
     expect(find.text('Debt overview'), findsOneWidget);
     expect(find.text('Add debt record'), findsOneWidget);
     expect(store.debts, isEmpty);
-  });;
+  });
 
 }
