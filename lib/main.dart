@@ -2825,6 +2825,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       } else {
         await widget.store.updateDebt(result);
       }
+      if (mounted) setState(() {});
     }
     person.dispose();
     amount.dispose();
