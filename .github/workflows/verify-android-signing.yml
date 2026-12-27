@@ -206,31 +206,3 @@ jobs:
           name: pocket-money-signed-verification-apk
           path: build/app/outputs/flutter-apk/Pocket-Money-signed-verification.apk
           retention-days: 3
-
-      - name: Verify APK signature and certificate identity
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          if [ -z "$APKSIGNER" ]; then
-            echo "::error::Android apksigner was not found."
-            exit 1
-          fi
-          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signer-verification.txt
-          ACTUAL="$(sed -n 's/.*certificate SHA-256 digest: //p' signer-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          EXPECTED="6f4f74fdc04f64bb4c5d9ab4b059c7e0809cc79518c50eb7614005c04f54a1c4"
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "::error::APK signing certificate fingerprint does not match the verified Pocket Money keystore."
-            exit 1
-          fi
-          cp "$APK" "build/app/outputs/flutter-apk/Pocket-Money-signed-verification.apk"
-          echo "APK signature is valid and certificate fingerprint matches the verified keystore."
-
-      - name: Upload verification APK (artifact only)
-        uses: actions/upload-artifact@v4
-        with:
-          name: pocket-money-signed-verification-apk
-          path: build/app/outputs/flutter-apk/Pocket-Money-signed-verification.apk
-          retention-days: 3
