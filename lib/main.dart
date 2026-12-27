@@ -311,6 +311,7 @@ class MoneyStore extends ChangeNotifier {
         'goals': goals.map((item) => item.toJson()).toList(),
         'bills': bills.map((item) => item.toJson()).toList(),
         'remittances': remittances.map((item) => item.toJson()).toList(),
+        'debts': debts.map((item) => item.toJson()).toList(),
         'budget': budget,
         'categoryBudgets': categoryBudgets,
         'rate': rate,
