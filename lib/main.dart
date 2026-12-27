@@ -185,6 +185,47 @@ class Remittance {
       );
 }
 
+
+class DebtRecord {
+  DebtRecord({
+    required this.id,
+    required this.person,
+    required this.amount,
+    required this.owedToMe,
+    required this.dueDate,
+    required this.settled,
+    required this.note,
+  });
+
+  final String id;
+  final String person;
+  final double amount;
+  final bool owedToMe;
+  final String dueDate;
+  final bool settled;
+  final String note;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'person': person,
+        'amount': amount,
+        'owedToMe': owedToMe,
+        'dueDate': dueDate,
+        'settled': settled,
+        'note': note,
+      };
+
+  factory DebtRecord.fromJson(Map<String, dynamic> json) => DebtRecord(
+        id: json['id'] as String,
+        person: json['person'] as String? ?? 'Contact',
+        amount: (json['amount'] as num).toDouble(),
+        owedToMe: json['owedToMe'] as bool? ?? false,
+        dueDate: json['dueDate'] as String? ?? dayKey(DateTime.now()),
+        settled: json['settled'] as bool? ?? false,
+        note: json['note'] as String? ?? '',
+      );
+}
+
 class MoneyStore extends ChangeNotifier {
   MoneyStore(this._prefs) {
     final raw = _prefs.getString('money_view_data');
@@ -195,6 +236,7 @@ class MoneyStore extends ChangeNotifier {
         goals = _decodeList(data['goals'], SavingGoal.fromJson);
         bills = _decodeList(data['bills'], RecurringBill.fromJson);
         remittances = _decodeList(data['remittances'], Remittance.fromJson);
+        debts = _decodeList(data['debts'], DebtRecord.fromJson);
         budget = (data['budget'] as num?)?.toDouble() ?? 0;
         categoryBudgets = (data['categoryBudgets'] as Map?)?.map((key, value) =>
                 MapEntry(key.toString(), (value as num).toDouble())) ??
@@ -233,6 +275,7 @@ class MoneyStore extends ChangeNotifier {
   List<SavingGoal> goals = [];
   List<RecurringBill> bills = [];
   List<Remittance> remittances = [];
+  List<DebtRecord> debts = [];
   double budget = 0;
   Map<String, double> categoryBudgets = {};
   double rate = 24.69;
@@ -250,6 +293,7 @@ class MoneyStore extends ChangeNotifier {
         'goals': goals.map((item) => item.toJson()).toList(),
         'bills': bills.map((item) => item.toJson()).toList(),
         'remittances': remittances.map((item) => item.toJson()).toList(),
+        'debts': debts.map((item) => item.toJson()).toList(),
         'budget': budget,
         'categoryBudgets': categoryBudgets,
         'rate': rate,
@@ -376,6 +420,15 @@ class MoneyStore extends ChangeNotifier {
               );
             })
             .where((bill) => bill.amount > 0)
+            .toList()
+        : [];
+
+    final rawDebts = decoded['debts'];
+    debts = rawDebts is List
+        ? rawDebts
+            .whereType<Map<String, dynamic>>()
+            .map(DebtRecord.fromJson)
+            .where((item) => item.amount > 0 && item.person.trim().isNotEmpty)
             .toList()
         : [];
 
@@ -538,6 +591,23 @@ class MoneyStore extends ChangeNotifier {
 
   Future<void> deleteBill(RecurringBill bill) async {
     bills.removeWhere((item) => item.id == bill.id);
+    await _save();
+  }
+
+  Future<void> addDebt(DebtRecord item) async {
+    debts.insert(0, item);
+    await _save();
+  }
+
+  Future<void> updateDebt(DebtRecord item) async {
+    final index = debts.indexWhere((debt) => debt.id == item.id);
+    if (index < 0) return;
+    debts[index] = item;
+    await _save();
+  }
+
+  Future<void> deleteDebt(String id) async {
+    debts.removeWhere((item) => item.id == id);
     await _save();
   }
 
@@ -1569,6 +1639,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (moreItem == 'Goals') {
       return _planPage();
     }
+    if (moreItem == 'Debt Tracker') {
+      return _debtPage();
+    }
     if (moreItem == 'Currency Exchange') {
       return _exchangePage();
     }
@@ -1612,6 +1685,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'Convert SAR and INR; save remittance history',
         Icons.currency_exchange,
         widget.store.themeColor,
+      ),
+      (
+        'Debt Tracker',
+        'Track money you owe and money owed to you',
+        Icons.handshake_outlined,
+        expenseOrange,
       ),
     ];
     return ListView(
@@ -2605,6 +2684,152 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ],
       );
+
+
+  Widget _debtPage() => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _hero(
+            context,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Debt overview',
+                    style: TextStyle(color: Colors.white, fontSize: 22,
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(
+                  'You owe ${money(widget.store.debts.where((item) => !item.owedToMe && !item.settled).fold<double>(0, (sum, item) => sum + item.amount))}  ·  Owed to you ${money(widget.store.debts.where((item) => item.owedToMe && !item.settled).fold<double>(0, (sum, item) => sum + item.amount))}',
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _debtDialog,
+            icon: const Icon(Icons.add),
+            label: const Text('Add debt record'),
+          ),
+          const SizedBox(height: 8),
+          if (widget.store.debts.isEmpty)
+            const _EmptyCard(icon: Icons.handshake_outlined,
+                title: 'No debt records yet'),
+          for (final debt in widget.store.debts)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: (debt.settled ? accentGreen :
+                      debt.owedToMe ? accentBlue : expenseOrange).withOpacity(.15),
+                  child: Icon(
+                    debt.settled ? Icons.check_circle_outline :
+                        debt.owedToMe ? Icons.call_received : Icons.call_made,
+                    color: debt.settled ? accentGreen :
+                        debt.owedToMe ? accentBlue : expenseOrange,
+                  ),
+                ),
+                title: Text('${debt.person} · ${money(debt.amount)}'),
+                subtitle: Text(
+                  '${debt.owedToMe ? 'Owes you' : 'You owe'} · Due ${debt.dueDate}'
+                  '${debt.note.isEmpty ? '' : ' · ${debt.note}'}'
+                  '${debt.settled ? ' · Settled' : ''}',
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    if (value == 'settle') {
+                      await widget.store.updateDebt(DebtRecord(
+                        id: debt.id, person: debt.person, amount: debt.amount,
+                        owedToMe: debt.owedToMe, dueDate: debt.dueDate,
+                        settled: !debt.settled, note: debt.note,
+                      ));
+                    } else if (value == 'delete') {
+                      await widget.store.deleteDebt(debt.id);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(value: 'settle',
+                        child: Text(debt.settled ? 'Reopen' : 'Mark settled')),
+                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+                onTap: () => _debtDialog(existing: debt),
+              ),
+            ),
+        ],
+      );
+
+  Future<void> _debtDialog({DebtRecord? existing}) async {
+    final person = TextEditingController(text: existing?.person ?? '');
+    final amount = TextEditingController(
+      text: existing == null ? '' : existing.amount.toStringAsFixed(2));
+    final dueDate = TextEditingController(
+      text: existing?.dueDate ?? dayKey(DateTime.now()));
+    final note = TextEditingController(text: existing?.note ?? '');
+    var owedToMe = existing?.owedToMe ?? false;
+    final result = await showDialog<DebtRecord>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(existing == null ? 'Add debt record' : 'Edit debt record'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: person,
+                  decoration: const InputDecoration(labelText: 'Person / lender')),
+              TextField(controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Amount (₹)')),
+              DropdownButtonFormField<bool>(
+                value: owedToMe,
+                decoration: const InputDecoration(labelText: 'Debt direction'),
+                items: const [
+                  DropdownMenuItem(value: false, child: Text('I owe them')),
+                  DropdownMenuItem(value: true, child: Text('They owe me')),
+                ],
+                onChanged: (value) => refresh(() => owedToMe = value ?? false),
+              ),
+              TextField(controller: dueDate,
+                  decoration: const InputDecoration(
+                    labelText: 'Due date (YYYY-MM-DD)')),
+              TextField(controller: note,
+                  decoration: const InputDecoration(labelText: 'Note (optional)')),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final parsedAmount = double.tryParse(amount.text);
+                final parsedDate = DateTime.tryParse(dueDate.text.trim());
+                if (person.text.trim().isEmpty || parsedAmount == null ||
+                    parsedAmount <= 0 || parsedDate == null ||
+                    dayKey(parsedDate) != dueDate.text.trim()) return;
+                Navigator.pop(dialogContext, DebtRecord(
+                  id: existing?.id ??
+                      DateTime.now().microsecondsSinceEpoch.toString(),
+                  person: person.text.trim(), amount: parsedAmount,
+                  owedToMe: owedToMe, dueDate: dayKey(parsedDate),
+                  settled: existing?.settled ?? false, note: note.text.trim(),
+                ));
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null) {
+      if (existing == null) {
+        await widget.store.addDebt(result);
+      } else {
+        await widget.store.updateDebt(result);
+      }
+    }
+    person.dispose();
+    amount.dispose();
+    dueDate.dispose();
+    note.dispose();
+  }
 
   Widget _exchangePage() {
     return StatefulBuilder(
