@@ -168,16 +168,4 @@ jobs:
         with:
           name: Pocket Money ${{ github.ref_name }}
           generate_release_notes: true
-          files: build/app/outputs/flutter-apk/Pocket-Money-${{ github.ref_name }}.apk
-      - run: flutter pub get
-      - run: dart format lib test
-      - run: flutter analyze
-      - run: flutter test
-      - run: flutter build apk --release
-      - name: Name release APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/Pocket-Money-${GITHUB_REF_NAME}.apk"
-      - uses: softprops/action-gh-release@v2
-        with:
-          name: Pocket Money ${{ github.ref_name }}
-          generate_release_notes: true
-          files: build/app/outputs/flutter-apk/Pocket-Money-${{ github.ref_name }}.apk
+          files: "build/app/outputs/flutter-apk/Pocket-Money-${{ github.ref_name }}.apk"
