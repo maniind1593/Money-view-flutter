@@ -94,4 +94,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Check live rate'), findsOneWidget);
   });
+  test('debt records persist and round-trip through backup', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = MoneyStore(preferences);
+    final debt = DebtRecord(
+      id: 'debt-1',
+      person: 'Ravi',
+      amount: 1250,
+      owedToMe: false,
+      dueDate: '2027-01-15',
+      settled: false,
+      note: 'Shared travel cost',
+    );
+
+    await store.addDebt(debt);
+    expect(store.debts, hasLength(1));
+    expect(store.debts.single.person, 'Ravi');
+
+    final reloaded = MoneyStore(await SharedPreferences.getInstance());
+    expect(reloaded.debts.single.amount, 1250);
+
+    final backup = store.exportBackup();
+    await reloaded.importBackup(backup);
+    expect(reloaded.debts.single.dueDate, '2027-01-15');
+    expect(reloaded.debts.single.note, 'Shared travel cost');
+
+    await reloaded.updateDebt(DebtRecord(
+      id: 'debt-1',
+      person: 'Ravi',
+      amount: 1250,
+      owedToMe: false,
+      dueDate: '2027-01-15',
+      settled: true,
+      note: 'Shared travel cost',
+    ));
+    expect(reloaded.debts.single.settled, isTrue);
+    await reloaded.deleteDebt('debt-1');
+    expect(reloaded.debts, isEmpty);
+  });
+
+  testWidgets('Debt Tracker is available from More and accepts a record',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = MoneyStore(preferences);
+
+    await tester.pumpWidget(MoneyViewApp(
+      store: store,
+      security: AppSecurity(),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Debt Tracker'));
+    await tester.pumpAndSettle();
+    expect(find.text('Debt overview'), findsOneWidget);
+
+    await tester.tap(find.text('Add debt record'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Person / lender'), 'Ravi');
+    await tester.enterText(find.widgetWithText(TextField, 'Amount (₹)'), '500');
+    await tester.enterText(find.widgetWithText(TextField, 'Due date (YYYY-MM-DD)'), '2027-01-15');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(store.debts, hasLength(1));
+    expect(find.textContaining('Ravi'), findsOneWidget);
+  });
+
 }
