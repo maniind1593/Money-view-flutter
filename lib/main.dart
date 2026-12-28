@@ -668,6 +668,31 @@ class MoneyViewApp extends StatelessWidget {
               surface: lightSurface,
             ),
             scaffoldBackgroundColor: lightSurface,
+            textTheme: ThemeData.light().textTheme.apply(
+              bodyColor: const Color(0xff17243b),
+              displayColor: const Color(0xff101b30),
+            ),
+            primaryTextTheme: ThemeData.light().primaryTextTheme.apply(
+              bodyColor: const Color(0xff17243b),
+              displayColor: const Color(0xff101b30),
+            ),
+            iconTheme: const IconThemeData(color: Color(0xff33445f)),
+            dialogTheme: const DialogTheme(
+              backgroundColor: Colors.white,
+              titleTextStyle: TextStyle(
+                color: Color(0xff101b30),
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+              contentTextStyle: TextStyle(color: Color(0xff263650)),
+            ),
+            popupMenuTheme: const PopupMenuThemeData(
+              color: Colors.white,
+              textStyle: TextStyle(color: Color(0xff17243b)),
+            ),
+            dropdownMenuTheme: const DropdownMenuThemeData(
+              textStyle: TextStyle(color: Color(0xff17243b)),
+            ),
             appBarTheme: const AppBarTheme(
               backgroundColor: lightSurface,
               foregroundColor: Color(0xff14213d),
@@ -718,6 +743,10 @@ class MoneyViewApp extends StatelessWidget {
             inputDecorationTheme: InputDecorationTheme(
               filled: true,
               fillColor: Colors.white,
+              labelStyle: const TextStyle(color: Color(0xff465875)),
+              hintStyle: const TextStyle(color: Color(0xff687994)),
+              prefixIconColor: const Color(0xff465875),
+              suffixIconColor: const Color(0xff465875),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: Color(0xffe2e7f0)),
@@ -736,6 +765,31 @@ class MoneyViewApp extends StatelessWidget {
               surface: panelNavy,
             ).copyWith(primary: store.themeColor, secondary: accentGreen),
             scaffoldBackgroundColor: navy,
+            textTheme: ThemeData.dark().textTheme.apply(
+              bodyColor: const Color(0xfff4f7ff),
+              displayColor: Colors.white,
+            ),
+            primaryTextTheme: ThemeData.dark().primaryTextTheme.apply(
+              bodyColor: Colors.white,
+              displayColor: Colors.white,
+            ),
+            iconTheme: const IconThemeData(color: Color(0xffd7e3f7)),
+            dialogTheme: const DialogTheme(
+              backgroundColor: panelNavy,
+              titleTextStyle: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+              contentTextStyle: TextStyle(color: Color(0xffe2eaf7)),
+            ),
+            popupMenuTheme: const PopupMenuThemeData(
+              color: panelNavy,
+              textStyle: TextStyle(color: Color(0xfff4f7ff)),
+            ),
+            dropdownMenuTheme: const DropdownMenuThemeData(
+              textStyle: TextStyle(color: Color(0xfff4f7ff)),
+            ),
             appBarTheme: const AppBarTheme(
               backgroundColor: navy,
               foregroundColor: Colors.white,
@@ -776,6 +830,22 @@ class MoneyViewApp extends StatelessWidget {
                       ? store.themeColor
                       : Colors.white60,
                 ),
+              ),
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: const Color(0xff0b1b34),
+              labelStyle: const TextStyle(color: Color(0xffd1def1)),
+              hintStyle: const TextStyle(color: Color(0xffa9bad3)),
+              prefixIconColor: const Color(0xffd1def1),
+              suffixIconColor: const Color(0xffd1def1),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xff365071)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: store.themeColor, width: 1.6),
               ),
             ),
             useMaterial3: true,
