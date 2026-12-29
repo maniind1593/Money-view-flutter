@@ -115,17 +115,26 @@ jobs:
           if not gradle.exists():
               raise SystemExit('Expected generated android/app/build.gradle')
           build = gradle.read_text()
+
           if 'import java.util.Properties' not in build:
-              build = 'import java.util.Properties\nimport java.io.FileInputStream\n\n' + build
+              build = 'import java.util.Properties\\nimport java.io.FileInputStream\\n\\n' + build
+
           if 'def keystoreProperties =' not in build:
-              build = build.replace(
-                  'plugins {',
-                  '''plugins {''',
-                  1,
-              )
-              end = build.find('}', build.find('plugins {')) + 1
-              if end <= 0:
+              plugins_match = re.search(r'plugins\\s*\\{', build)
+              if not plugins_match:
                   raise SystemExit('Could not locate Gradle plugins block')
+              depth = 0
+              end = None
+              for pos in range(plugins_match.end() - 1, len(build)):
+                  if build[pos] == '{':
+                      depth += 1
+                  elif build[pos] == '}':
+                      depth -= 1
+                      if depth == 0:
+                          end = pos + 1
+                          break
+              if end is None:
+                  raise SystemExit('Could not close Gradle plugins block')
               props = """
           
           def keystoreProperties = new Properties()
@@ -136,30 +145,33 @@ jobs:
           keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
           """
               build = build[:end] + props + build[end:]
-          signing = """
-    release {
-        keyAlias keystoreProperties['keyAlias']
-        keyPassword keystoreProperties['keyPassword']
-        storeFile file(keystoreProperties['storeFile'])
-        storePassword keystoreProperties['storePassword']
-    }
-"""
-if "keyAlias keystoreProperties['keyAlias']" not in build:
-    if 'signingConfigs {' in build:
-        build = build.replace('signingConfigs {', 'signingConfigs {\n' + signing, 1)
-    else:
-        build = build.replace('    buildTypes {', '    signingConfigs {\n' + signing + '    }\n    buildTypes {', 1)
-build, count = re.subn(
-    r'(buildTypes\s*\{\s*release\s*\{)',
-    r'\1\n            signingConfig signingConfigs.release',
-    build,
-    count=1,
-)
-if count != 1:
-    raise SystemExit('Could not attach persistent keystore to release build type')
-# Override Flutter's default debug key assignment if it appears later in the release block.
-build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
-gradle.write_text(build)
+
+          signing = """    signingConfigs {
+                  release {
+                      keyAlias keystoreProperties['keyAlias']
+                      keyPassword keystoreProperties['keyPassword']
+                      storeFile file(keystoreProperties['storeFile'])
+                      storePassword keystoreProperties['storePassword']
+                  }
+              }
+          """
+          if 'signingConfigs {' not in build:
+              build, count = re.subn(r'(android\\s*\\{)', r'\\1\\n' + signing, build, count=1)
+              if count != 1:
+                  raise SystemExit('Could not insert Android signingConfigs block')
+          elif "keyAlias keystoreProperties['keyAlias']" not in build:
+              build = build.replace('signingConfigs {', 'signingConfigs {\\n        release {\\n            keyAlias keystoreProperties[\\'keyAlias\\']\\n            keyPassword keystoreProperties[\\'keyPassword\\']\\n            storeFile file(keystoreProperties[\\'storeFile\\'])\\n            storePassword keystoreProperties[\\'storePassword\\']\\n        }', 1)
+
+          build, count = re.subn(
+              r'(buildTypes\\s*\\{\\s*release\\s*\\{)',
+              r'\\1\\n            signingConfig signingConfigs.release',
+              build,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit('Could not configure release build type')
+          build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+          gradle.write_text(build)
           PY
       - run: flutter pub get
       - run: dart format lib test
