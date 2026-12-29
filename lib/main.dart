@@ -2274,9 +2274,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   String _calculatorDescription(String name) {
-    if (name.startsWith('SIP')) return 'Estimate how monthly investing may grow over time.';
-    if (name.startsWith('Loan')) return 'Estimate your monthly EMI from loan amount and interest.';
-    if (name.startsWith('Interest')) return 'Calculate simple interest on a principal amount.';
+    if (name.startsWith('SIP')) {
+      return 'Estimate how monthly investing may grow over time.';
+    }
+    if (name.startsWith('Loan')) {
+      return 'Estimate your monthly EMI from loan amount and interest.';
+    }
+    if (name.startsWith('Interest')) {
+      return 'Calculate simple interest on a principal amount.';
+    }
     return 'Estimate how long it may take to reach a savings target.';
   }
 
