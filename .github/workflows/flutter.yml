@@ -1,4 +1,5 @@
 name: Flutter
+# Keep release APK signing pinned to the verified persistent keystore
 
 on:
   push:
