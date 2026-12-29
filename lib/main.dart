@@ -1566,6 +1566,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        Text('Understand your cash flow at a glance.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+        const SizedBox(height: 10),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 0, label: Text('Monthly')),
@@ -1736,7 +1738,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Text(money(value), style: const TextStyle(color: Colors.white70)),
+        Text(money(value), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Container(
           width: 64,
@@ -1747,7 +1749,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 8),
-        Text(label, style: const TextStyle(color: Colors.white70)),
+        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -1837,14 +1839,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('More tools',
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700)),
+        Text('More tools', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text('Calculators and currency exchange for everyday planning.',
-            style: TextStyle(color: Colors.white60)),
+        Text('Calculators and currency exchange for everyday planning.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 16),
         for (final item in menu)
           Card(
@@ -1872,11 +1869,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _calculatorPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Smart Calculators',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700)),
+          Text('Plan with clear numbers', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text('Choose a calculator to estimate returns, monthly payments, interest or your savings timeline.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 14),
           for (final item in [
             (
@@ -1899,10 +1894,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   backgroundColor: item.$3.withOpacity(.16),
                   child: Icon(item.$2, color: item.$3),
                 ),
-                title: Text(item.$1,
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w700)),
-                trailing: const Icon(Icons.chevron_right),
+                title: Text(item.$1, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
+               subtitle: Text(_calculatorDescription(item.$1), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+               trailing: const Icon(Icons.chevron_right),               trailing: const Icon(Icons.chevron_right),               trailing: const Icon(Icons.chevron_right),
                 onTap: () => _calculatorDialog(item.$1),
               ),
             ),
@@ -2079,19 +2073,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Recurring Bill Reminders',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text('Recurring Bill Reminders', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text(
-          'Keep monthly due dates in view. These are in-app reminders; push notifications are not enabled.',
-          style: TextStyle(color: Colors.white60),
-        ),
+        Text('Keep monthly due dates in view. These are in-app reminders; push notifications are not enabled.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 14),
         FilledButton.icon(
           onPressed: _billDialog,
@@ -2141,14 +2125,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Font Size',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text('Font Size', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
         Card(
           child: Column(
@@ -2186,14 +2163,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _uiThemesPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'UI Themes',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text('UI Themes', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           Card(
             child: SwitchListTile(
@@ -2237,10 +2207,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _backupPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Your entries stay on this device. Copy a backup before moving to another phone.',
-            style: TextStyle(color: Colors.white70),
-          ),
+          Text('Your entries stay on this device. Copy a backup before moving to another phone.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: _backupDialog,
@@ -2309,6 +2276,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     controller.dispose();
   }
 
+  String _calculatorDescription(String name) {
+    if (name.startsWith('SIP')) return 'Estimate how monthly investing may grow over time.';
+    if (name.startsWith('Loan')) return 'Estimate your monthly EMI from loan amount and interest.';
+    if (name.startsWith('Interest')) return 'Calculate simple interest on a principal amount.';
+    return 'Estimate how long it may take to reach a savings target.';
+  }
+
   Future<void> _calculatorDialog(String name) async {
     final controllers = List.generate(3, (_) => TextEditingController());
     final isSip = name.startsWith('SIP');
@@ -2336,7 +2310,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text(_calculatorDescription(name), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 12),
                 for (var index = 0; index < labels.length; index++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -2344,18 +2321,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       controller: controllers[index],
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: labels[index]),
+                      decoration: InputDecoration(labelText: labels[index], border: const OutlineInputBorder()),
                     ),
                   ),
                 if (result != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(result!,
-                        style: const TextStyle(
-                            color: accentGreen,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700)),
-                  ),
+                  Container(width: double.infinity, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: accentGreen.withOpacity(.12), borderRadius: BorderRadius.circular(14)),
+                    child: Text(result!, style: const TextStyle(color: Color(0xff087b4b), fontSize: 16, fontWeight: FontWeight.w800))),
               ],
             ),
           ),
