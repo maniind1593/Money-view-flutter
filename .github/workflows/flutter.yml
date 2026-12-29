@@ -1,4 +1,5 @@
 name: Flutter
+# Re-run after release signing variant enforcement
 # Keep release APK signing pinned to the verified persistent keystore
 
 on:
