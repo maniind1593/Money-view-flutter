@@ -4072,7 +4072,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   Future<void> _verifyBiometric() async {
     setState(() { _checking = true; _error = null; });
     final accepted = await widget.security.authenticateBiometric();
-    if (accepted) await widget.security.clearPinFailures();
+    if (accepted) {
+      await widget.security.clearPinFailures();
+    }
     if (!mounted) return;
     setState(() {
       _checking = false;
