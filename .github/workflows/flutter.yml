@@ -85,7 +85,7 @@ jobs:
                   )
           if 'com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver' not in xml:
               receivers = """\n              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n                  <intent-filter>\n                      <action android:name="android.intent.action.BOOT_COMPLETED" />\n                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n                      <action android:name="android.intent.action.QUICKBOOT_POWERON" />\n                  </intent-filter>\n              </receiver>\n              """
-              xml = xml.replace('</application>', receivers + '\\n    </application>')
+              xml = xml.replace('</application>', receivers + '\n    </application>')
           manifest.write_text(xml)
           PY
       - name: Configure persistent Android release signing
