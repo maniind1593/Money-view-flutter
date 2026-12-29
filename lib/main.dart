@@ -5,6 +5,7 @@ import 'dart:math' show log, pi, pow;
 import 'package:flutter/material.dart';
 import 'app_security.dart';
 import 'app_update.dart';
+import 'reminder_service.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +47,14 @@ String money(num amount) =>
 
 String _clockTime(DateTime time) =>
     '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+String greetingForNow([DateTime? value]) {
+  final hour = (value ?? DateTime.now()).hour;
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  if (hour < 21) return 'Good evening';
+  return 'Good night';
+}
 
 class LedgerEntry {
   LedgerEntry({
@@ -251,6 +260,8 @@ class MoneyStore extends ChangeNotifier {
         if (savedUiTheme is String && uiThemes.containsKey(savedUiTheme)) {
           uiTheme = savedUiTheme;
         }
+        userName = data['userName'] as String? ?? '';
+        nickname = data['nickname'] as String? ?? '';
       } on FormatException {
         // Keep the app usable if a manually edited or old data file is malformed.
       } on TypeError {
@@ -282,6 +293,8 @@ class MoneyStore extends ChangeNotifier {
   bool darkMode = false;
   double fontScale = 1;
   String uiTheme = 'blue';
+  String userName = '';
+  String nickname = '';
 
   Color get themeColor => uiThemes[uiTheme]!.$2;
 
@@ -300,6 +313,8 @@ class MoneyStore extends ChangeNotifier {
         'darkMode': darkMode,
         'fontScale': fontScale,
         'uiTheme': uiTheme,
+        'userName': userName,
+        'nickname': nickname,
       }),
     );
     notifyListeners();
@@ -318,6 +333,8 @@ class MoneyStore extends ChangeNotifier {
         'darkMode': darkMode,
         'fontScale': fontScale,
         'uiTheme': uiTheme,
+        'userName': userName,
+        'nickname': nickname,
       });
 
   Future<void> importBackup(String text) async {
@@ -548,6 +565,12 @@ class MoneyStore extends ChangeNotifier {
   Future<void> setUiTheme(String value) async {
     if (!uiThemes.containsKey(value)) return;
     uiTheme = value;
+    await _save();
+  }
+
+  Future<void> saveProfile(String name, String displayNickname) async {
+    userName = name.trim();
+    nickname = displayNickname.trim();
     await _save();
   }
 
@@ -850,9 +873,112 @@ class MoneyViewApp extends StatelessWidget {
             ),
             useMaterial3: true,
           ),
-          home: AppLockGate(security: security, child: HomePage(store: store, security: security)),
+          home: ProfileSetupGate(store: store, child: AppLockGate(security: security, store: store, child: HomePage(store: store, security: security))),
         ),
       );
+}
+
+class ProfileSetupGate extends StatefulWidget {
+  const ProfileSetupGate({super.key, required this.store, required this.child});
+  final MoneyStore store;
+  final Widget child;
+
+  @override
+  State<ProfileSetupGate> createState() => _ProfileSetupGateState();
+}
+
+class _ProfileSetupGateState extends State<ProfileSetupGate> {
+  final _nameController = TextEditingController();
+  final _nicknameController = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nicknameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveProfile() async {
+    final name = _nameController.text.trim();
+    final nickname = _nicknameController.text.trim();
+    if (name.isEmpty || nickname.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter your name and a nickname to continue.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    await widget.store.saveProfile(name, nickname);
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.store.nickname.trim().isNotEmpty) return widget.child;
+    return Scaffold(
+      backgroundColor: navy,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(26),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.account_balance_wallet_rounded,
+                      color: accentBlue, size: 58),
+                  const SizedBox(height: 20),
+                  Text(greetingForNow(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: accentBlue, fontSize: 18,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  const Text('Welcome to Pocket Money',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 25,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  const Text('Let’s set up your profile before you get started.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 28),
+                  TextField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Your name',
+                      hintText: 'Enter your full name',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _nicknameController,
+                    textCapitalization: TextCapitalization.words,
+                    maxLength: 20,
+                    decoration: const InputDecoration(
+                      labelText: 'Choose a nickname',
+                      hintText: 'How should the app greet you?',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: _saving ? null : _saveProfile,
+                    child: Text(_saving ? 'Saving…' : 'Save and continue'),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Your profile stays on this device.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white54, fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class HomePage extends StatefulWidget {
@@ -873,6 +999,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _rateAutoChecked = false;
   String? liveRateMessage;
   final AppUpdateService _updates = AppUpdateService();
+  final ReminderNotificationService _reminders = ReminderNotificationService();
+  bool _reminderPermissionGranted = true;
   Timer? _updateCheckTimer;
   late DateTime selectedDay;
   late DateTime selectedMonth;
@@ -888,6 +1016,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initializeUpdates();
+    _initializeReminders();
     _updateCheckTimer = Timer.periodic(const Duration(hours: 12), (_) {
       _updates.checkForUpdates();
     });
@@ -896,6 +1025,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     budgetController.text =
         widget.store.budget == 0 ? '' : widget.store.budget.toStringAsFixed(0);
     exchangeRateController.text = widget.store.rate.toStringAsFixed(2);
+  }
+
+  Future<void> _initializeReminders() async {
+    try {
+      _reminderPermissionGranted = await _reminders.initialize();
+      await _syncBillReminders();
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) setState(() => _reminderPermissionGranted = false);
+    }
+  }
+
+  Future<void> _syncBillReminders() async {
+    await _reminders.syncBills([
+      for (final bill in widget.store.bills)
+        {
+          'id': bill.id,
+          'name': bill.name,
+          'amount': bill.amount,
+          'day': bill.day,
+        },
+    ]);
+  }
+
+  Future<void> _deleteBillReminder(RecurringBill bill) async {
+    await widget.store.deleteBill(bill);
+    await _syncBillReminders();
+    if (mounted) _message('Bill reminder deleted.');
   }
 
   Future<void> _initializeUpdates() async {
@@ -931,7 +1088,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final title = tab == 0
-        ? 'Home Dashboard'
+        ? '${greetingForNow()}, ${widget.store.nickname}'
         : tab == 1
             ? 'Transactions'
             : tab == 2
@@ -2011,6 +2168,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           Card(
             child: ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Profile'),
+              subtitle: Text('${widget.store.userName} · ${widget.store.nickname}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _profileDialog,
+            ),
+          ),
+          Card(
+            child: ListTile(
               leading: const Icon(Icons.lock_outline),
               title: const Text('App Lock'),
               subtitle: const Text('Protect access with PIN and biometrics'),
@@ -2064,6 +2230,55 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       );
 
+  Future<void> _profileDialog() async {
+    final name = TextEditingController(text: widget.store.userName);
+    final nickname = TextEditingController(text: widget.store.nickname);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit profile'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Your name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: nickname,
+              textCapitalization: TextCapitalization.words,
+              maxLength: 20,
+              decoration: const InputDecoration(labelText: 'Nickname'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (name.text.trim().isNotEmpty &&
+                  nickname.text.trim().isNotEmpty) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      await widget.store.saveProfile(name.text, nickname.text);
+      if (mounted) _message('Profile updated.');
+    }
+    name.dispose();
+    nickname.dispose();
+  }
+
   Widget _reminderPage() {
     final bills = [...widget.store.bills]
       ..sort((first, second) => first.day.compareTo(second.day));
@@ -2072,7 +2287,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         Text('Recurring Bill Reminders', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Text('Keep monthly due dates in view. These are in-app reminders; push notifications are not enabled.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text('Monthly bill notifications are scheduled for 9:00 AM on each due date.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        if (!_reminderPermissionGranted)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Allow Pocket Money notifications in Android Settings to receive bill alerts.', style: TextStyle(color: Colors.orange)),
+          ),
         const SizedBox(height: 14),
         FilledButton.icon(
           onPressed: _billDialog,
@@ -2101,7 +2321,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     Text(money(bill.amount)),
                     IconButton(
                       tooltip: 'Delete bill reminder',
-                      onPressed: () => widget.store.deleteBill(bill),
+                      onPressed: () => _deleteBillReminder(bill),
                       icon: const Icon(Icons.delete_outline),
                     ),
                   ],
@@ -3618,6 +3838,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (result != null) {
       await widget.store.addBill(result.$1, result.$2, result.$3);
+      await _syncBillReminders();
+      if (mounted) _message('Bill reminder saved. Notification scheduled for 9:00 AM on the due date.');
     }
     name.dispose();
     amount.dispose();
@@ -3739,8 +3961,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
 
 class AppLockGate extends StatefulWidget {
-  const AppLockGate({super.key, required this.security, required this.child});
+  const AppLockGate({super.key, required this.security, required this.store, required this.child});
   final AppSecurity security;
+  final MoneyStore store;
   final Widget child;
 
   @override
@@ -3782,7 +4005,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
         return;
       }
       setState(() {
-        _lockoutSeconds = (_lockoutSeconds - 1).clamp(0, 60).toInt();
+        _lockoutSeconds = (_lockoutSeconds - 1).clamp(0, 1800).toInt();
         _error = _lockoutSeconds > 0
             ? 'Too many incorrect attempts. Try again in $_lockoutSeconds seconds.'
             : 'You can try your PIN again.';
@@ -3874,6 +4097,10 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                 children: [
                   const Icon(Icons.lock_rounded, size: 54, color: accentBlue),
                   const SizedBox(height: 18),
+                  Text('${greetingForNow()}, ${widget.store.nickname}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: accentBlue, fontSize: 20, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
                   const Text('Pocket Money is locked',
                     style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
