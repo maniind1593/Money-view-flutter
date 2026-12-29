@@ -185,6 +185,47 @@ class Remittance {
       );
 }
 
+
+class DebtRecord {
+  DebtRecord({
+    required this.id,
+    required this.person,
+    required this.amount,
+    required this.owedToMe,
+    required this.dueDate,
+    required this.settled,
+    required this.note,
+  });
+
+  final String id;
+  final String person;
+  final double amount;
+  final bool owedToMe;
+  final String dueDate;
+  final bool settled;
+  final String note;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'person': person,
+        'amount': amount,
+        'owedToMe': owedToMe,
+        'dueDate': dueDate,
+        'settled': settled,
+        'note': note,
+      };
+
+  factory DebtRecord.fromJson(Map<String, dynamic> json) => DebtRecord(
+        id: json['id'] as String,
+        person: json['person'] as String? ?? 'Contact',
+        amount: (json['amount'] as num).toDouble(),
+        owedToMe: json['owedToMe'] as bool? ?? false,
+        dueDate: json['dueDate'] as String? ?? dayKey(DateTime.now()),
+        settled: json['settled'] as bool? ?? false,
+        note: json['note'] as String? ?? '',
+      );
+}
+
 class MoneyStore extends ChangeNotifier {
   MoneyStore(this._prefs) {
     final raw = _prefs.getString('money_view_data');
@@ -195,6 +236,7 @@ class MoneyStore extends ChangeNotifier {
         goals = _decodeList(data['goals'], SavingGoal.fromJson);
         bills = _decodeList(data['bills'], RecurringBill.fromJson);
         remittances = _decodeList(data['remittances'], Remittance.fromJson);
+        debts = _decodeList(data['debts'], DebtRecord.fromJson);
         budget = (data['budget'] as num?)?.toDouble() ?? 0;
         categoryBudgets = (data['categoryBudgets'] as Map?)?.map((key, value) =>
                 MapEntry(key.toString(), (value as num).toDouble())) ??
@@ -233,6 +275,7 @@ class MoneyStore extends ChangeNotifier {
   List<SavingGoal> goals = [];
   List<RecurringBill> bills = [];
   List<Remittance> remittances = [];
+  List<DebtRecord> debts = [];
   double budget = 0;
   Map<String, double> categoryBudgets = {};
   double rate = 24.69;
@@ -250,6 +293,7 @@ class MoneyStore extends ChangeNotifier {
         'goals': goals.map((item) => item.toJson()).toList(),
         'bills': bills.map((item) => item.toJson()).toList(),
         'remittances': remittances.map((item) => item.toJson()).toList(),
+        'debts': debts.map((item) => item.toJson()).toList(),
         'budget': budget,
         'categoryBudgets': categoryBudgets,
         'rate': rate,
@@ -267,6 +311,7 @@ class MoneyStore extends ChangeNotifier {
         'goals': goals.map((item) => item.toJson()).toList(),
         'bills': bills.map((item) => item.toJson()).toList(),
         'remittances': remittances.map((item) => item.toJson()).toList(),
+        'debts': debts.map((item) => item.toJson()).toList(),
         'budget': budget,
         'categoryBudgets': categoryBudgets,
         'rate': rate,
@@ -376,6 +421,15 @@ class MoneyStore extends ChangeNotifier {
               );
             })
             .where((bill) => bill.amount > 0)
+            .toList()
+        : [];
+
+    final rawDebts = decoded['debts'];
+    debts = rawDebts is List
+        ? rawDebts
+            .whereType<Map<String, dynamic>>()
+            .map(DebtRecord.fromJson)
+            .where((item) => item.amount > 0 && item.person.trim().isNotEmpty)
             .toList()
         : [];
 
@@ -541,6 +595,23 @@ class MoneyStore extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> addDebt(DebtRecord item) async {
+    debts.insert(0, item);
+    await _save();
+  }
+
+  Future<void> updateDebt(DebtRecord item) async {
+    final index = debts.indexWhere((debt) => debt.id == item.id);
+    if (index < 0) return;
+    debts[index] = item;
+    await _save();
+  }
+
+  Future<void> deleteDebt(String id) async {
+    debts.removeWhere((item) => item.id == id);
+    await _save();
+  }
+
   Future<void> addRemittance(Remittance item) async {
     remittances.insert(0, item);
     await _save();
@@ -597,14 +668,39 @@ class MoneyViewApp extends StatelessWidget {
               surface: lightSurface,
             ),
             scaffoldBackgroundColor: lightSurface,
+            textTheme: ThemeData.light().textTheme.apply(
+              bodyColor: const Color(0xff17243b),
+              displayColor: const Color(0xff101b30),
+            ),
+            primaryTextTheme: ThemeData.light().primaryTextTheme.apply(
+              bodyColor: const Color(0xff17243b),
+              displayColor: const Color(0xff101b30),
+            ),
+            iconTheme: const IconThemeData(color: Color(0xff33445f)),
+            dialogTheme: const DialogTheme(
+              backgroundColor: Colors.white,
+              titleTextStyle: TextStyle(
+                color: Color(0xff101b30),
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+              contentTextStyle: TextStyle(color: Color(0xff263650)),
+            ),
+            popupMenuTheme: const PopupMenuThemeData(
+              color: Colors.white,
+              textStyle: TextStyle(color: Color(0xff17243b)),
+            ),
+            dropdownMenuTheme: const DropdownMenuThemeData(
+              textStyle: TextStyle(color: Color(0xff17243b)),
+            ),
             appBarTheme: const AppBarTheme(
-              backgroundColor: lightSurface,
-              foregroundColor: Color(0xff14213d),
+              backgroundColor: navy,
+              foregroundColor: Colors.white,
               centerTitle: false,
               elevation: 0,
               scrolledUnderElevation: 0,
               titleTextStyle: TextStyle(
-                color: Color(0xff14213d),
+                color: Colors.white,
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
               ),
@@ -618,10 +714,10 @@ class MoneyViewApp extends StatelessWidget {
               ),
             ),
             navigationBarTheme: NavigationBarThemeData(
-              height: 72,
-              elevation: 0,
+              height: 76,
+              elevation: 8,
               backgroundColor: Colors.white,
-              indicatorColor: store.themeColor.withOpacity(.12),
+              indicatorColor: const Color(0xffdceaff),
               surfaceTintColor: Colors.transparent,
               labelTextStyle: WidgetStateProperty.resolveWith(
                 (states) => TextStyle(
@@ -647,6 +743,10 @@ class MoneyViewApp extends StatelessWidget {
             inputDecorationTheme: InputDecorationTheme(
               filled: true,
               fillColor: Colors.white,
+              labelStyle: const TextStyle(color: Color(0xff465875)),
+              hintStyle: const TextStyle(color: Color(0xff687994)),
+              prefixIconColor: const Color(0xff465875),
+              suffixIconColor: const Color(0xff465875),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: Color(0xffe2e7f0)),
@@ -665,6 +765,31 @@ class MoneyViewApp extends StatelessWidget {
               surface: panelNavy,
             ).copyWith(primary: store.themeColor, secondary: accentGreen),
             scaffoldBackgroundColor: navy,
+            textTheme: ThemeData.dark().textTheme.apply(
+              bodyColor: const Color(0xfff4f7ff),
+              displayColor: Colors.white,
+            ),
+            primaryTextTheme: ThemeData.dark().primaryTextTheme.apply(
+              bodyColor: Colors.white,
+              displayColor: Colors.white,
+            ),
+            iconTheme: const IconThemeData(color: Color(0xffd7e3f7)),
+            dialogTheme: const DialogTheme(
+              backgroundColor: panelNavy,
+              titleTextStyle: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+              contentTextStyle: TextStyle(color: Color(0xffe2eaf7)),
+            ),
+            popupMenuTheme: const PopupMenuThemeData(
+              color: panelNavy,
+              textStyle: TextStyle(color: Color(0xfff4f7ff)),
+            ),
+            dropdownMenuTheme: const DropdownMenuThemeData(
+              textStyle: TextStyle(color: Color(0xfff4f7ff)),
+            ),
             appBarTheme: const AppBarTheme(
               backgroundColor: navy,
               foregroundColor: Colors.white,
@@ -705,6 +830,22 @@ class MoneyViewApp extends StatelessWidget {
                       ? store.themeColor
                       : Colors.white60,
                 ),
+              ),
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: const Color(0xff0b1b34),
+              labelStyle: const TextStyle(color: Color(0xffd1def1)),
+              hintStyle: const TextStyle(color: Color(0xffa9bad3)),
+              prefixIconColor: const Color(0xffd1def1),
+              suffixIconColor: const Color(0xffd1def1),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xff365071)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: store.themeColor, width: 1.6),
               ),
             ),
             useMaterial3: true,
@@ -806,6 +947,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ];
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xff073b91), Color(0xff0869dc)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         title: Text(title),
         leading: tab == 4 && moreItem != null
             ? IconButton(
@@ -1447,7 +1597,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             const SizedBox(width: 10),
                             Text(
                               '${(item.value / expenses * 100).round()}%',
-                              style: const TextStyle(color: Colors.white70),
+                              style: TextStyle(color: widget.store.darkMode ? Colors.white70 : const Color(0xff52627a)),
                             ),
                           ],
                         ),
@@ -1569,6 +1719,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (moreItem == 'Goals') {
       return _planPage();
     }
+    if (moreItem == 'Debt Tracker') {
+      return _debtPage();
+    }
     if (moreItem == 'Currency Exchange') {
       return _exchangePage();
     }
@@ -1612,6 +1765,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'Convert SAR and INR; save remittance history',
         Icons.currency_exchange,
         widget.store.themeColor,
+      ),
+      (
+        'Debt Tracker',
+        'Track money you owe and money owed to you',
+        Icons.handshake_outlined,
+        expenseOrange,
       ),
     ];
     return ListView(
@@ -1780,10 +1939,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _settingsPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          Text(
             'Preferences',
-            style: TextStyle(
-              color: Colors.white,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 22,
               fontWeight: FontWeight.w700,
             ),
@@ -1989,11 +2148,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
           const SizedBox(height: 8),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
               'Accent color',
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           for (final entry in uiThemes.entries)
@@ -2420,8 +2579,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               Expanded(
                                 child: Text(
                                   item.key,
-                                  style: const TextStyle(
-                                      color: Colors.white,
+                                  style: TextStyle(
+                                      color: widget.store.darkMode ? Colors.white : const Color(0xff17243b),
                                       fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -2450,22 +2609,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(money(item.value),
-                                      style: const TextStyle(
-                                          color: Colors.white,
+                                      style: TextStyle(
+                                          color: widget.store.darkMode ? Colors.white : const Color(0xff17243b),
                                           fontWeight: FontWeight.w600)),
                                   if ((widget.store.categoryBudgets[item.key] ??
                                           0) >
                                       0)
                                     Text(
                                       'of ${money(widget.store.categoryBudgets[item.key]!)}',
-                                      style: const TextStyle(
-                                          color: Colors.white54, fontSize: 10),
+                                      style: TextStyle(
+                                          color: widget.store.darkMode ? Colors.white54 : const Color(0xff687994), fontSize: 10),
                                     ),
                                 ],
                               ),
                               const SizedBox(width: 4),
-                              const Icon(Icons.edit_outlined,
-                                  size: 15, color: Colors.white54),
+                              Icon(Icons.edit_outlined,
+                                  size: 15, color: widget.store.darkMode ? Colors.white54 : const Color(0xff687994)),
                             ],
                           ),
                         ),
@@ -2605,6 +2764,153 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ],
       );
+
+
+  Widget _debtPage() => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _hero(
+            context,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Debt overview',
+                    style: TextStyle(color: Colors.white, fontSize: 22,
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(
+                  'You owe ${money(widget.store.debts.where((item) => !item.owedToMe && !item.settled).fold<double>(0, (sum, item) => sum + item.amount))}  ·  Owed to you ${money(widget.store.debts.where((item) => item.owedToMe && !item.settled).fold<double>(0, (sum, item) => sum + item.amount))}',
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _debtDialog,
+            icon: const Icon(Icons.add),
+            label: const Text('Add debt record'),
+          ),
+          const SizedBox(height: 8),
+          if (widget.store.debts.isEmpty)
+            const _EmptyCard(icon: Icons.handshake_outlined,
+                title: 'No debt records yet'),
+          for (final debt in widget.store.debts)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: (debt.settled ? accentGreen :
+                      debt.owedToMe ? accentBlue : expenseOrange).withOpacity(.15),
+                  child: Icon(
+                    debt.settled ? Icons.check_circle_outline :
+                        debt.owedToMe ? Icons.call_received : Icons.call_made,
+                    color: debt.settled ? accentGreen :
+                        debt.owedToMe ? accentBlue : expenseOrange,
+                  ),
+                ),
+                title: Text('${debt.person} · ${money(debt.amount)}'),
+                subtitle: Text(
+                  '${debt.owedToMe ? 'Owes you' : 'You owe'} · Due ${debt.dueDate}'
+                  '${debt.note.isEmpty ? '' : ' · ${debt.note}'}'
+                  '${debt.settled ? ' · Settled' : ''}',
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    if (value == 'settle') {
+                      await widget.store.updateDebt(DebtRecord(
+                        id: debt.id, person: debt.person, amount: debt.amount,
+                        owedToMe: debt.owedToMe, dueDate: debt.dueDate,
+                        settled: !debt.settled, note: debt.note,
+                      ));
+                    } else if (value == 'delete') {
+                      await widget.store.deleteDebt(debt.id);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(value: 'settle',
+                        child: Text(debt.settled ? 'Reopen' : 'Mark settled')),
+                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+                onTap: () => _debtDialog(existing: debt),
+              ),
+            ),
+        ],
+      );
+
+  Future<void> _debtDialog({DebtRecord? existing}) async {
+    final person = TextEditingController(text: existing?.person ?? '');
+    final amount = TextEditingController(
+      text: existing == null ? '' : existing.amount.toStringAsFixed(2));
+    final dueDate = TextEditingController(
+      text: existing?.dueDate ?? dayKey(DateTime.now()));
+    final note = TextEditingController(text: existing?.note ?? '');
+    var owedToMe = existing?.owedToMe ?? false;
+    final result = await showDialog<DebtRecord>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(existing == null ? 'Add debt record' : 'Edit debt record'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: person,
+                  decoration: const InputDecoration(labelText: 'Person / lender')),
+              TextField(controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Amount (₹)')),
+              DropdownButtonFormField<bool>(
+                value: owedToMe,
+                decoration: const InputDecoration(labelText: 'Debt direction'),
+                items: const [
+                  DropdownMenuItem(value: false, child: Text('I owe them')),
+                  DropdownMenuItem(value: true, child: Text('They owe me')),
+                ],
+                onChanged: (value) => refresh(() => owedToMe = value ?? false),
+              ),
+              TextField(controller: dueDate,
+                  decoration: const InputDecoration(
+                    labelText: 'Due date (YYYY-MM-DD)')),
+              TextField(controller: note,
+                  decoration: const InputDecoration(labelText: 'Note (optional)')),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final parsedAmount = double.tryParse(amount.text);
+                final parsedDate = DateTime.tryParse(dueDate.text.trim());
+                if (person.text.trim().isEmpty || parsedAmount == null ||
+                    parsedAmount <= 0 || parsedDate == null ||
+                    dayKey(parsedDate) != dueDate.text.trim()) return;
+                Navigator.pop(dialogContext, DebtRecord(
+                  id: existing?.id ??
+                      DateTime.now().microsecondsSinceEpoch.toString(),
+                  person: person.text.trim(), amount: parsedAmount,
+                  owedToMe: owedToMe, dueDate: dayKey(parsedDate),
+                  settled: existing?.settled ?? false, note: note.text.trim(),
+                ));
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null) {
+      if (existing == null) {
+        await widget.store.addDebt(result);
+      } else {
+        await widget.store.updateDebt(result);
+      }
+      if (mounted) setState(() {});
+    }
+    person.dispose();
+    amount.dispose();
+    dueDate.dispose();
+    note.dispose();
+  }
 
   Widget _exchangePage() {
     return StatefulBuilder(
@@ -3671,11 +3977,15 @@ Widget _hero(BuildContext context, {required Widget child}) => Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
       decoration: BoxDecoration(
-        color: const Color(0xff12263a),
-        borderRadius: BorderRadius.circular(18),
-        border: const Border(
-          bottom: BorderSide(color: Color(0xffd99a1e), width: 4),
+        gradient: const LinearGradient(
+          colors: [Color(0xff073b91), Color(0xff0869dc)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(color: Color(0x220b4da8), blurRadius: 18, offset: Offset(0, 8)),
+        ],
       ),
       child: child,
     );

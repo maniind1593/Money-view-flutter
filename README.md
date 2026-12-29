@@ -10,6 +10,7 @@ ledger on the device and does not require an account.
 - Review monthly income, expenses, balance, category totals, and a budget.
 - View a dashboard, monthly/yearly/custom reports, and category budget limits.
 - Create savings goals and track contributions.
+- Track debts you owe and money owed to you, including due dates, settlement status, and notes.
 - Track recurring bills and their due day.
 - Convert SAR to INR, check live rates, save remittance history, and set a manual rate.
 - Open Settings from Home to manage backups, bill due dates, font size, and UI
