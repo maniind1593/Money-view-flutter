@@ -73,11 +73,21 @@ class AppUpdateService extends ChangeNotifier {
           'X-GitHub-Api-Version': '2022-11-28',
         },
       ).timeout(const Duration(seconds: 20));
-      if (response.statusCode == 404 || response.statusCode == 403) {
+      if (response.statusCode == 404) {
+        // A public repository with no published GitHub Release returns 404 here.
+        // Keep the updater healthy; the existing tag-triggered release workflow
+        // will make the endpoint available as soon as the first release is published.
+        latestVersion = currentVersion;
+        releaseNotes = null;
+        releaseUrl = null;
+        apkUrl = null;
+        updateAvailable = false;
+        error = null;
+        return;
+      }
+      if (response.statusCode == 403) {
         throw StateError(
-          'GitHub Releases are not publicly accessible (HTTP ${response.statusCode}). '
-          'If this repository is private, the in-app updater cannot read its releases. '
-          'A secure public release feed or an authenticated backend is required.',
+          'GitHub temporarily blocked the release check (HTTP 403). Try again later.',
         );
       }
       if (response.statusCode != 200) {
