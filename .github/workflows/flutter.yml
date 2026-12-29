@@ -117,15 +117,15 @@ jobs:
           build = gradle.read_text()
 
           if 'import java.util.Properties' not in build:
-              build = 'import java.util.Properties\\nimport java.io.FileInputStream\\n\\n' + build
+              build = 'import java.util.Properties\nimport java.io.FileInputStream\n\n' + build
 
           if 'def keystoreProperties =' not in build:
-              plugins_match = re.search(r'plugins\\s*\\{', build)
-              if not plugins_match:
+              match = re.search(r'plugins\s*\{', build)
+              if not match:
                   raise SystemExit('Could not locate Gradle plugins block')
               depth = 0
               end = None
-              for pos in range(plugins_match.end() - 1, len(build)):
+              for pos in range(match.end() - 1, len(build)):
                   if build[pos] == '{':
                       depth += 1
                   elif build[pos] == '}':
@@ -156,15 +156,15 @@ jobs:
               }
           """
           if 'signingConfigs {' not in build:
-              build, count = re.subn(r'(android\\s*\\{)', r'\\1\\n' + signing, build, count=1)
+              build, count = re.subn(r'(android\s*\{)', r'\1\n' + signing, build, count=1)
               if count != 1:
                   raise SystemExit('Could not insert Android signingConfigs block')
           elif "keyAlias keystoreProperties['keyAlias']" not in build:
-              build = build.replace('signingConfigs {', 'signingConfigs {\\n        release {\\n            keyAlias keystoreProperties[\\'keyAlias\\']\\n            keyPassword keystoreProperties[\\'keyPassword\\']\\n            storeFile file(keystoreProperties[\\'storeFile\\'])\\n            storePassword keystoreProperties[\\'storePassword\\']\\n        }', 1)
+              raise SystemExit('Existing signingConfigs block is incomplete; refusing unsafe patch')
 
           build, count = re.subn(
-              r'(buildTypes\\s*\\{\\s*release\\s*\\{)',
-              r'\\1\\n            signingConfig signingConfigs.release',
+              r'(buildTypes\s*\{\s*release\s*\{)',
+              r'\1\n            signingConfig signingConfigs.release',
               build,
               count=1,
           )
