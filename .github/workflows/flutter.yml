@@ -114,28 +114,31 @@ jobs:
 
           gradle = Path('android/app/build.gradle')
           if not gradle.exists():
-              raise SystemExit('Expected generated android/app/build.gradle')
+              raise SystemExit('Generated android/app/build.gradle is missing')
           build = gradle.read_text()
+
+          def block_bounds(source, opening):
+              brace = source.find('{', opening)
+              if brace < 0:
+                  raise SystemExit('Opening brace not found')
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == '{':
+                      depth += 1
+                  elif source[pos] == '}':
+                      depth -= 1
+                      if depth == 0:
+                          return brace, pos
+              raise SystemExit('Unclosed Gradle block')
 
           if 'import java.util.Properties' not in build:
               build = 'import java.util.Properties\nimport java.io.FileInputStream\n\n' + build
 
           if 'def keystoreProperties =' not in build:
-              match = re.search(r'plugins\s*\{', build)
-              if not match:
-                  raise SystemExit('Could not locate Gradle plugins block')
-              depth = 0
-              end = None
-              for pos in range(match.end() - 1, len(build)):
-                  if build[pos] == '{':
-                      depth += 1
-                  elif build[pos] == '}':
-                      depth -= 1
-                      if depth == 0:
-                          end = pos + 1
-                          break
-              if end is None:
-                  raise SystemExit('Could not close Gradle plugins block')
+              plugins = re.search(r'plugins\s*\{', build)
+              if not plugins:
+                  raise SystemExit('Gradle plugins block missing')
+              _, plugins_end = block_bounds(build, plugins.start())
               props = """
           
           def keystoreProperties = new Properties()
@@ -145,34 +148,55 @@ jobs:
           }
           keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
           """
-              build = build[:end] + props + build[end:]
+              build = build[:plugins_end + 1] + props + build[plugins_end + 1:]
 
-          signing = """    signingConfigs {
-                  release {
-                      keyAlias keystoreProperties['keyAlias']
-                      keyPassword keystoreProperties['keyPassword']
-                      storeFile file(keystoreProperties['storeFile'])
-                      storePassword keystoreProperties['storePassword']
-                  }
+          android_match = re.search(r'\bandroid\s*\{', build)
+          if not android_match:
+              raise SystemExit('Android Gradle block missing')
+          android_open, android_close = block_bounds(build, android_match.start())
+
+          signing_match = re.search(r'\bsigningConfigs\s*\{', build[android_open:android_close])
+          release_signing = """
+              release {
+                  keyAlias keystoreProperties['keyAlias']
+                  keyPassword keystoreProperties['keyPassword']
+                  storeFile file(keystoreProperties['storeFile'])
+                  storePassword keystoreProperties['storePassword']
               }
           """
-          if 'signingConfigs {' not in build:
-              build, count = re.subn(r'(android\s*\{)', r'\1\n' + signing, build, count=1)
-              if count != 1:
-                  raise SystemExit('Could not insert Android signingConfigs block')
-          elif "keyAlias keystoreProperties['keyAlias']" not in build:
-              raise SystemExit('Existing signingConfigs block is incomplete; refusing unsafe patch')
+          if signing_match:
+              signing_start = android_open + signing_match.start()
+              _, signing_close = block_bounds(build, signing_start)
+              signing_body = build[signing_start:signing_close + 1]
+              if "keyAlias keystoreProperties['keyAlias']" not in signing_body:
+                  build = build[:signing_start + signing_body.index('{') + 1] + release_signing + build[signing_start + signing_body.index('{') + 1:]
+          else:
+              build = build[:android_open + 1] + """
+              signingConfigs {
+          """ + release_signing + """
+              }
+          """ + build[android_open + 1:]
 
-          build, count = re.subn(
-              r'(buildTypes\s*\{\s*release\s*\{)',
-              r'\1\n            signingConfig signingConfigs.release',
-              build,
-              count=1,
-          )
-          if count != 1:
-              raise SystemExit('Could not configure release build type')
-          build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+          android_match = re.search(r'\bandroid\s*\{', build)
+          android_open, android_close = block_bounds(build, android_match.start())
+          build_types = re.search(r'\bbuildTypes\s*\{', build[android_open:android_close])
+          if not build_types:
+              raise SystemExit('Android buildTypes block missing')
+          build_types_start = android_open + build_types.start()
+          _, build_types_close = block_bounds(build, build_types_start)
+          release_match = re.search(r'\brelease\s*\{', build[build_types_start:build_types_close])
+          if not release_match:
+              raise SystemExit('Release build type block missing')
+          release_start = build_types_start + release_match.start()
+          release_open, release_close = block_bounds(build, release_start)
+          release_body = build[release_open + 1:release_close]
+          release_body = re.sub(r'(?m)^\s*signingConfig\s+signingConfigs\.\w+\s*$', '', release_body)
+          release_body = '\n            signingConfig signingConfigs.release\n' + release_body
+          build = build[:release_open + 1] + release_body + build[release_close:]
+
           gradle.write_text(build)
+          print('Configured release signing from android/key.properties')
+          print('\n'.join(line for line in build.splitlines() if 'signingConfig' in line or 'keyAlias' in line))
           PY
       - run: flutter pub get
       - run: dart format lib test
