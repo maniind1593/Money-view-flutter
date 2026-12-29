@@ -3224,7 +3224,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     onEditingComplete: () async {
                       if (enteredRate > 0 && enteredRate < 10000) {
                         await widget.store.saveRate(enteredRate);
-                        if (!mounted) return;
+                        if (!mounted) {
+      return;
+    }
                         setState(() {
                           liveRateMessage =
                               'Manual rate saved · ₹${enteredRate.toStringAsFixed(2)} per SAR';
@@ -3864,13 +3866,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final (rate, source) = await _fetchLiveRate();
       await widget.store.saveRate(rate);
       exchangeRateController.text = rate.toStringAsFixed(2);
-      if (!mounted) return;
+      if (!mounted) {
+      return;
+    }
       setState(() {
         liveRateMessage =
             'Live rate from $source · checked ${_clockTime(DateTime.now())}';
       });
     } on Exception {
-      if (!mounted) return;
+      if (!mounted) {
+      return;
+    }
       setState(() {
         liveRateMessage =
             'Live rate unavailable. Your saved rate (₹${widget.store.rate.toStringAsFixed(2)}) is unchanged; check your connection and try again.';
@@ -4044,10 +4050,14 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     if (enteredPin.isEmpty) return;
     setState(() { _checking = true; _error = null; });
     final accepted = await widget.security.verifyPin(enteredPin);
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     if (accepted) {
       await widget.security.clearPinFailures();
-      if (!mounted) return;
+      if (!mounted) {
+      return;
+    }
       _lockoutTimer?.cancel();
       setState(() {
         _checking = false;
@@ -4060,7 +4070,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       // Always erase a rejected PIN immediately; never leave wrong digits visible.
       _pinController.clear();
       final delay = await widget.security.recordFailedPinAttempt();
-      if (!mounted) return;
+      if (!mounted) {
+      return;
+    }
       setState(() {
         _checking = false;
         _unlocked = false;
@@ -4075,7 +4087,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     if (accepted) {
       await widget.security.clearPinFailures();
     }
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _checking = false;
       _unlocked = accepted;
