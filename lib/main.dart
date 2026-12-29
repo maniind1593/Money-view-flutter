@@ -2148,8 +2148,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
           const SizedBox(height: 8),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
               'Accent color',
               style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -2623,7 +2623,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 ],
                               ),
                               const SizedBox(width: 4),
-                              const Icon(Icons.edit_outlined,
+                              Icon(Icons.edit_outlined,
                                   size: 15, color: widget.store.darkMode ? Colors.white54 : const Color(0xff687994)),
                             ],
                           ),
