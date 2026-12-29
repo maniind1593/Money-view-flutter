@@ -215,8 +215,6 @@ jobs:
           PY
       - run: flutter pub get
       - run: dart format lib test
-      - name: Show analyzer context
-        run: nl -ba lib/main.dart | sed -n '4078,4095p'
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release
