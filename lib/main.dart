@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show log, pow;
+import 'dart:math' show log, pi, pow;
 
 import 'package:flutter/material.dart';
 import 'app_security.dart';
@@ -870,6 +870,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int reportRange = 0;
   DateTimeRange? customReportRange;
   bool rateCheckInProgress = false;
+  bool _rateAutoChecked = false;
   String? liveRateMessage;
   final AppUpdateService _updates = AppUpdateService();
   Timer? _updateCheckTimer;
@@ -1069,12 +1070,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onTap: () => _selectMore('Goals'),
         ),
         const SizedBox(height: 20),
-        _dashboardSectionTitle(
-          'Expenses Trend',
-          trailing: 'This Month  ⌄',
-        ),
+        _dashboardSectionTitle('Income & expense trend', trailing: 'Last 6 months'),
         const SizedBox(height: 10),
         _trendCard(),
+        const SizedBox(height: 18),
+        _dashboardSectionTitle('Spending breakdown'),
+        const SizedBox(height: 10),
+        _expensePieCard(),
+        if (widget.store.goals.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          _dashboardSectionTitle('Your savings goals', trailing: 'View all ›', onTap: () => _selectMore('Goals')),
+          const SizedBox(height: 8),
+          for (final goal in widget.store.goals) _goalProgressCard(goal),
+        ],
         const SizedBox(height: 20),
         _dashboardSectionTitle(
           'Recent Transactions',
@@ -1299,6 +1307,59 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       );
 
+
+  Widget _expensePieCard() {
+    final totals = widget.store.monthCategoryTotals(DateTime.now());
+    final sorted = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    const colors = <Color>[accentBlue, expenseOrange, accentGreen, Color(0xff9a70ff), Color(0xffef5da8), Color(0xff16a6b8), Color(0xff64748b), Color(0xffd97706), Color(0xff4f46e5), Color(0xff0f9d58)];
+    final total = sorted.fold<double>(0, (sum, item) => sum + item.value);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: widget.store.darkMode ? panelNavy : Colors.white, borderRadius: BorderRadius.circular(20), border: widget.store.darkMode ? null : Border.all(color: const Color(0xffe7ebf3))),
+      child: total <= 0
+        ? Text('Add an expense to see where your money goes.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))
+        : Row(children: [
+            SizedBox(width: 142, height: 142, child: Stack(alignment: Alignment.center, children: [
+              CustomPaint(size: const Size.square(142), painter: _ExpensePiePainter(values: sorted.map((item) => item.value).toList(), colors: colors)),
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('Spent', style: TextStyle(color: widget.store.darkMode ? Colors.white70 : const Color(0xff667085), fontSize: 12)),
+                Text(money(total), style: TextStyle(color: widget.store.darkMode ? Colors.white : const Color(0xff17243b), fontWeight: FontWeight.w800, fontSize: 15)),
+              ]),
+            ])),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = 0; i < sorted.take(5).length; i++)
+                Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+                  Container(width: 9, height: 9, decoration: BoxDecoration(color: colors[i % colors.length], shape: BoxShape.circle)),
+                  const SizedBox(width: 7),
+                  Expanded(child: Text(sorted[i].key, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12))),
+                  Text('${(sorted[i].value / total * 100).round()}%', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.w600)),
+                ])),
+            ])),
+          ]),
+    );
+  }
+
+  Widget _goalProgressCard(SavingGoal goal) {
+    final progress = goal.target > 0 ? (goal.saved / goal.target).clamp(0, 1).toDouble() : 0.0;
+    return Card(margin: const EdgeInsets.only(bottom: 8), child: InkWell(
+      borderRadius: BorderRadius.circular(16), onTap: () => _selectMore('Goals'),
+      child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+        SizedBox(width: 54, height: 54, child: Stack(fit: StackFit.expand, children: [
+          CircularProgressIndicator(value: progress, strokeWidth: 6, backgroundColor: widget.store.darkMode ? const Color(0xff30435f) : const Color(0xffe6edf8), color: widget.store.themeColor),
+          Center(child: Text('${(progress * 100).round()}%', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11, fontWeight: FontWeight.w700))),
+        ])),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(goal.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 3),
+          Text('${money(goal.saved)} saved of ${money(goal.target)}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+        ])),
+        Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ]))),
+    );
+  }
+
   Widget _trendCard() {
     final months = List.generate(
       6,
@@ -1505,6 +1566,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        Text('Understand your cash flow at a glance.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+        const SizedBox(height: 10),
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 0, label: Text('Monthly')),
@@ -1675,7 +1738,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Text(money(value), style: const TextStyle(color: Colors.white70)),
+        Text(money(value), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Container(
           width: 64,
@@ -1686,7 +1749,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 8),
-        Text(label, style: const TextStyle(color: Colors.white70)),
+        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -1776,14 +1839,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('More tools',
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700)),
+        Text('More tools', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text('Calculators and currency exchange for everyday planning.',
-            style: TextStyle(color: Colors.white60)),
+        Text('Calculators and currency exchange for everyday planning.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 16),
         for (final item in menu)
           Card(
@@ -1795,13 +1853,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 backgroundColor: item.$4.withOpacity(.16),
                 child: Icon(item.$3, color: item.$4),
               ),
-              title: Text(item.$1,
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w700)),
-              subtitle:
-                  Text(item.$2, style: const TextStyle(color: Colors.white60)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _selectMore(item.$1),
+              title: Text(item.$1, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
+               subtitle: Text(item.$2, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+               trailing: const Icon(Icons.chevron_right),
+               onTap: () => _selectMore(item.$1),
             ),
           ),
       ],
@@ -1811,11 +1866,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _calculatorPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Smart Calculators',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700)),
+          Text('Plan with clear numbers', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text('Choose a calculator to estimate returns, monthly payments, interest or your savings timeline.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 14),
           for (final item in [
             (
@@ -1838,9 +1891,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   backgroundColor: item.$3.withOpacity(.16),
                   child: Icon(item.$2, color: item.$3),
                 ),
-                title: Text(item.$1,
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w700)),
+                title: Text(item.$1, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w700)),
+                subtitle: Text(_calculatorDescription(item.$1), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _calculatorDialog(item.$1),
               ),
@@ -2018,19 +2070,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Recurring Bill Reminders',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text('Recurring Bill Reminders', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text(
-          'Keep monthly due dates in view. These are in-app reminders; push notifications are not enabled.',
-          style: TextStyle(color: Colors.white60),
-        ),
+        Text('Keep monthly due dates in view. These are in-app reminders; push notifications are not enabled.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 14),
         FilledButton.icon(
           onPressed: _billDialog,
@@ -2080,14 +2122,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Font Size',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text('Font Size', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
         Card(
           child: Column(
@@ -2125,14 +2160,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _uiThemesPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'UI Themes',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text('UI Themes', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           Card(
             child: SwitchListTile(
@@ -2176,10 +2204,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _backupPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Your entries stay on this device. Copy a backup before moving to another phone.',
-            style: TextStyle(color: Colors.white70),
-          ),
+          Text('Your entries stay on this device. Copy a backup before moving to another phone.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: _backupDialog,
@@ -2248,6 +2273,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     controller.dispose();
   }
 
+  String _calculatorDescription(String name) {
+    if (name.startsWith('SIP')) {
+      return 'Estimate how monthly investing may grow over time.';
+    }
+    if (name.startsWith('Loan')) {
+      return 'Estimate your monthly EMI from loan amount and interest.';
+    }
+    if (name.startsWith('Interest')) {
+      return 'Calculate simple interest on a principal amount.';
+    }
+    return 'Estimate how long it may take to reach a savings target.';
+  }
+
   Future<void> _calculatorDialog(String name) async {
     final controllers = List.generate(3, (_) => TextEditingController());
     final isSip = name.startsWith('SIP');
@@ -2275,7 +2313,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text(_calculatorDescription(name), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 12),
                 for (var index = 0; index < labels.length; index++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -2283,18 +2324,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       controller: controllers[index],
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: labels[index]),
+                      decoration: InputDecoration(labelText: labels[index], border: const OutlineInputBorder()),
                     ),
                   ),
                 if (result != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(result!,
-                        style: const TextStyle(
-                            color: accentGreen,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700)),
-                  ),
+                  Container(width: double.infinity, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: accentGreen.withOpacity(.12), borderRadius: BorderRadius.circular(14)),
+                    child: Text(result!, style: const TextStyle(color: Color(0xff087b4b), fontSize: 16, fontWeight: FontWeight.w800))),
               ],
             ),
           ),
@@ -2522,22 +2558,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         _sectionCard(
           context,
-          title: 'Monthly budget',
+          title: 'Monthly budget limit',
+          trailing: IconButton(tooltip: 'Save monthly limit', onPressed: () => _updateBudget(budgetController.text), icon: const Icon(Icons.save_outlined)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextField(
                 controller: budgetController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: false,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Budget (₹)',
-                  prefixIcon: Icon(Icons.savings_outlined),
-                ),
-                onSubmitted: (value) => _updateBudget(value),
-              ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: false),
+                decoration: const InputDecoration(labelText: 'Monthly spending limit (₹)', helperText: 'Set the maximum amount you plan to spend this month.', prefixIcon: Icon(Icons.savings_outlined)),
+                onSubmitted: (value) => _updateBudget(value)),
+              const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _updateBudget(budgetController.text), icon: const Icon(Icons.check_circle_outline), label: const Text('Save budget limit'))),
               const SizedBox(height: 8),
               LinearProgressIndicator(
                 value: widget.store.budget > 0
@@ -2558,6 +2590,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ],
           ),
         ),
+        _sectionCard(
+          context,
+          title: 'Category budget limits',
+          child: Column(children: [
+            for (final category in categories.keys)
+              ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Text(categories[category]!.$1), title: Text(category),
+                subtitle: Text((widget.store.categoryBudgets[category] ?? 0) > 0 ? 'Limit: ${money(widget.store.categoryBudgets[category]!)}' : 'No limit set', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                trailing: Icon(Icons.edit_outlined, color: widget.store.themeColor), onTap: () => _categoryBudgetDialog(category, widget.store.categoryBudgets[category] ?? 0)),
+          ])),
         _sectionCard(
           context,
           title: 'Spending by category',
@@ -2913,6 +2954,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _exchangePage() {
+    if (!_rateAutoChecked) {
+      _rateAutoChecked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _checkLiveRate(); });
+    }
     return StatefulBuilder(
       builder: (context, refresh) {
         final amount = double.tryParse(exchangeAmountController.text) ?? 0;
@@ -3232,8 +3277,64 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
     );
     if (result != null) {
+      if (!mounted) {
+        amountController.dispose();
+        noteController.dispose();
+        return;
+      }
+      if (!result.income && existing == null) {
+        final totalIncome = widget.store.entries
+            .where((item) => item.income)
+            .fold<double>(0, (sum, item) => sum + item.amount);
+        final totalExpenses = widget.store.entries
+            .where((item) => !item.income)
+            .fold<double>(0, (sum, item) => sum + item.amount);
+        final available = totalIncome - totalExpenses;
+        if (result.amount > available) {
+          final choice = await showDialog<String>(
+            context: context,
+            builder: (warningContext) => AlertDialog(
+              title: const Text('Expense is higher than available income'),
+              content: Text(
+                totalIncome <= 0
+                    ? 'No income entry is recorded yet. Add your income or set a monthly budget limit before tracking this expense.'
+                    : 'Your recorded available balance is ${money(available)}. This expense may exceed your available income.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(warningContext, 'cancel'),
+                  child: const Text('Cancel entry'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(warningContext, 'budget'),
+                  child: const Text('Set budget limit'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(warningContext, 'continue'),
+                  child: const Text('Continue anyway'),
+                ),
+              ],
+            ),
+          );
+          if (choice == 'budget') {
+            if (mounted) {
+              setState(() => tab = 2);
+            }
+            amountController.dispose();
+            noteController.dispose();
+            return;
+          }
+          if (choice != 'continue') {
+            amountController.dispose();
+            noteController.dispose();
+            return;
+          }
+        }
+      }
       await widget.store.saveEntry(result);
-      setState(() => selectedDay = date);
+      if (mounted) {
+        setState(() => selectedDay = date);
+      }
     }
     amountController.dispose();
     noteController.dispose();
@@ -3461,7 +3562,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final day = TextEditingController(text: '18');
     final result = await showDialog<(String, double, int)>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Add recurring bill'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3472,9 +3573,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             TextField(
               controller: amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Amount (₹)'),
             ),
             TextField(
@@ -3486,7 +3585,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -3499,7 +3598,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   parsedDay != null &&
                   parsedDay >= 1 &&
                   parsedDay <= 31) {
-                Navigator.pop(context, (
+                Navigator.pop(dialogContext, (
                   name.text.trim(),
                   parsedAmount,
                   parsedDay,
@@ -3511,6 +3610,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       ),
     );
+    if (!mounted) {
+      name.dispose();
+      amount.dispose();
+      day.dispose();
+      return;
+    }
     if (result != null) {
       await widget.store.addBill(result.$1, result.$2, result.$3);
     }
@@ -3520,8 +3625,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _updateBudget(String value) {
-    final parsed = double.tryParse(value) ?? 0;
-    if (parsed >= 0) widget.store.saveBudget(parsed);
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed <= 0) { _message('Enter a monthly budget limit greater than zero.'); return; }
+    widget.store.saveBudget(parsed);
+    _message('Monthly budget limit saved.');
   }
 
   Future<void> _checkLiveRate() async {
@@ -4070,6 +4177,28 @@ class _EmptyCard extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+class _ExpensePiePainter extends CustomPainter {
+  const _ExpensePiePainter({required this.values, required this.colors});
+  final List<double> values;
+  final List<Color> colors;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold<double>(0, (sum, value) => sum + value);
+    if (total <= 0) return;
+    final rect = Offset.zero & size;
+    var start = -pi / 2;
+    for (var index = 0; index < values.length; index++) {
+      final sweep = values[index] / total * 2 * pi;
+      final paint = Paint()..style = PaintingStyle.stroke..strokeWidth = 19..strokeCap = StrokeCap.butt..color = colors[index % colors.length];
+      canvas.drawArc(rect.deflate(10), start, sweep, false, paint);
+      start += sweep;
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _ExpensePiePainter oldDelegate) => oldDelegate.values != values || oldDelegate.colors != colors;
 }
 
 class _LegendDot extends StatelessWidget {
