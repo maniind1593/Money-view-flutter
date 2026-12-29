@@ -136,27 +136,30 @@ jobs:
           keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
           """
               build = build[:end] + props + build[end:]
-          if 'signingConfigs {' not in build:
-              signing = """
-              signingConfigs {
-                  release {
-                      keyAlias keystoreProperties['keyAlias']
-                      keyPassword keystoreProperties['keyPassword']
-                      storeFile file(keystoreProperties['storeFile'])
-                      storePassword keystoreProperties['storePassword']
-                  }
-              }
-          """
-              build = build.replace('    buildTypes {', signing + '\n    buildTypes {', 1)
-          build, count = re.subn(
-              r'(buildTypes\s*\{\s*release\s*\{)',
-              r'\1\n            signingConfig signingConfigs.release',
-              build,
-              count=1,
-          )
-          if count != 1:
-              raise SystemExit('Could not attach persistent keystore to release build type')
-          gradle.write_text(build)
+          signing = """
+    release {
+        keyAlias keystoreProperties['keyAlias']
+        keyPassword keystoreProperties['keyPassword']
+        storeFile file(keystoreProperties['storeFile'])
+        storePassword keystoreProperties['storePassword']
+    }
+"""
+if "keyAlias keystoreProperties['keyAlias']" not in build:
+    if 'signingConfigs {' in build:
+        build = build.replace('signingConfigs {', 'signingConfigs {\n' + signing, 1)
+    else:
+        build = build.replace('    buildTypes {', '    signingConfigs {\n' + signing + '    }\n    buildTypes {', 1)
+build, count = re.subn(
+    r'(buildTypes\s*\{\s*release\s*\{)',
+    r'\1\n            signingConfig signingConfigs.release',
+    build,
+    count=1,
+)
+if count != 1:
+    raise SystemExit('Could not attach persistent keystore to release build type')
+# Override Flutter's default debug key assignment if it appears later in the release block.
+build = build.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+gradle.write_text(build)
           PY
       - run: flutter pub get
       - run: dart format lib test
