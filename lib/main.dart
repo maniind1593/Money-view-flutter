@@ -3271,25 +3271,64 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
     );
     if (result != null) {
+      if (!mounted) {
+        amountController.dispose();
+        noteController.dispose();
+        return;
+      }
       if (!result.income && existing == null) {
-        final totalIncome = widget.store.entries.where((item) => item.income).fold<double>(0, (sum, item) => sum + item.amount);
-        final totalExpenses = widget.store.entries.where((item) => !item.income).fold<double>(0, (sum, item) => sum + item.amount);
+        final totalIncome = widget.store.entries
+            .where((item) => item.income)
+            .fold<double>(0, (sum, item) => sum + item.amount);
+        final totalExpenses = widget.store.entries
+            .where((item) => !item.income)
+            .fold<double>(0, (sum, item) => sum + item.amount);
         final available = totalIncome - totalExpenses;
         if (result.amount > available) {
-          final choice = await showDialog<String>(context: context, builder: (warningContext) => AlertDialog(
-            title: const Text('Expense is higher than available income'),
-            content: Text(totalIncome <= 0 ? 'No income entry is recorded yet. Add your income or set a monthly budget limit before tracking this expense.' : 'Your recorded available balance is ${money(available)}. This expense may exceed your available income.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(warningContext, 'cancel'), child: const Text('Cancel entry')),
-              TextButton(onPressed: () => Navigator.pop(warningContext, 'budget'), child: const Text('Set budget limit')),
-              FilledButton(onPressed: () => Navigator.pop(warningContext, 'continue'), child: const Text('Continue anyway')),
-            ]));
-          if (choice == 'budget') { if (mounted) setState(() => tab = 2); amountController.dispose(); noteController.dispose(); return; }
-          if (choice != 'continue') { amountController.dispose(); noteController.dispose(); return; }
+          final choice = await showDialog<String>(
+            context: context,
+            builder: (warningContext) => AlertDialog(
+              title: const Text('Expense is higher than available income'),
+              content: Text(
+                totalIncome <= 0
+                    ? 'No income entry is recorded yet. Add your income or set a monthly budget limit before tracking this expense.'
+                    : 'Your recorded available balance is ${money(available)}. This expense may exceed your available income.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(warningContext, 'cancel'),
+                  child: const Text('Cancel entry'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(warningContext, 'budget'),
+                  child: const Text('Set budget limit'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(warningContext, 'continue'),
+                  child: const Text('Continue anyway'),
+                ),
+              ],
+            ),
+          );
+          if (choice == 'budget') {
+            if (mounted) {
+              setState(() => tab = 2);
+            }
+            amountController.dispose();
+            noteController.dispose();
+            return;
+          }
+          if (choice != 'continue') {
+            amountController.dispose();
+            noteController.dispose();
+            return;
+          }
         }
       }
       await widget.store.saveEntry(result);
-      if (mounted) setState(() => selectedDay = date);
+      if (mounted) {
+        setState(() => selectedDay = date);
+      }
     }
     amountController.dispose();
     noteController.dispose();
