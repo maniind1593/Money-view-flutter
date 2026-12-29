@@ -58,7 +58,7 @@ void main() {
     expect(find.text('Backup & Restore'), findsOneWidget);
     expect(find.text('App Lock'), findsOneWidget);
     expect(find.text('Reminder'), findsOneWidget);
-    await tester.ensureVisible(find.text('Font Size'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(find.text('Font Size'), findsOneWidget);
     await tester.drag(find.byType(ListView).last, const Offset(0, -600));
@@ -78,7 +78,7 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Reminder'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reminder'));
     await tester.pumpAndSettle();
@@ -90,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Font Size'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Font Size'));
     await tester.pumpAndSettle();
