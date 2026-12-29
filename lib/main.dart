@@ -3016,7 +3016,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               Text(money(bill.amount)),
                               IconButton(
                                 tooltip: 'Delete bill',
-                                onPressed: () => widget.store.deleteBill(bill),
+                                onPressed: () => _deleteBillReminder(bill),
                                 icon: const Icon(Icons.close),
                               ),
                             ],
