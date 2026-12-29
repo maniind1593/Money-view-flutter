@@ -5,15 +5,37 @@ import 'package:money_view_flutter/app_security.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('first launch asks for a name and nickname', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = MoneyStore(preferences);
+
+    await tester.pumpWidget(MoneyViewApp(store: store, security: AppSecurity()));
+    await tester.pumpAndSettle();
+    expect(find.text('Your name'), findsOneWidget);
+    expect(find.text('Choose a nickname'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), 'Mani User');
+    await tester.enterText(find.byType(TextField).at(1), 'Mani');
+    await tester.tap(find.text('Save and continue'));
+    await tester.pumpAndSettle();
+
+    expect(store.userName, 'Mani User');
+    expect(store.nickname, 'Mani');
+    expect(find.textContaining('Mani'), findsOneWidget);
+  });
+
   testWidgets('home opens settings and More contains the tool shortcuts',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences), security: AppSecurity()));
+    final store = MoneyStore(preferences);
+    await store.saveProfile('Test User', 'Tester');
+    await tester.pumpWidget(MoneyViewApp(store: store, security: AppSecurity()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Home Dashboard'), findsOneWidget);
+    expect(find.textContaining('Tester'), findsOneWidget);
     expect(find.text('Total Balance'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Transactions'), findsOneWidget);
@@ -47,6 +69,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final store = MoneyStore(preferences);
+    await store.saveProfile('Test User', 'Tester');
 
     await tester.pumpWidget(MoneyViewApp(store: store, security: AppSecurity()));
     await tester.pumpAndSettle();
@@ -56,7 +79,7 @@ void main() {
     await tester.tap(find.text('Reminder'));
     await tester.pumpAndSettle();
     expect(find.text('Recurring Bill Reminders'), findsOneWidget);
-    expect(find.textContaining('push notifications are not enabled'),
+    expect(find.textContaining('Monthly bill notifications are scheduled'),
         findsOneWidget);
 
     await tester.tap(find.text('Home'));
@@ -86,7 +109,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
 
-    await tester.pumpWidget(MoneyViewApp(store: MoneyStore(preferences), security: AppSecurity()));
+    final store = MoneyStore(preferences);
+    await store.saveProfile('Test User', 'Tester');
+    await tester.pumpWidget(MoneyViewApp(store: store, security: AppSecurity()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
@@ -138,6 +163,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final store = MoneyStore(preferences);
+    await store.saveProfile('Test User', 'Tester');
 
     await tester.pumpWidget(MoneyViewApp(
       store: store,
