@@ -3556,7 +3556,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final day = TextEditingController(text: '18');
     final result = await showDialog<(String, double, int)>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Add recurring bill'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3567,9 +3567,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             TextField(
               controller: amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Amount (₹)'),
             ),
             TextField(
@@ -3581,7 +3579,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -3594,7 +3592,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   parsedDay != null &&
                   parsedDay >= 1 &&
                   parsedDay <= 31) {
-                Navigator.pop(context, (
+                Navigator.pop(dialogContext, (
                   name.text.trim(),
                   parsedAmount,
                   parsedDay,
@@ -3606,6 +3604,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       ),
     );
+    if (!mounted) {
+      name.dispose();
+      amount.dispose();
+      day.dispose();
+      return;
+    }
     if (result != null) {
       await widget.store.addBill(result.$1, result.$2, result.$3);
     }
