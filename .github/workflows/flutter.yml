@@ -191,14 +191,20 @@ jobs:
           release_start = build_types_start + release_match.start()
           release_open, release_close = block_bounds(build, release_start)
           release_body = build[release_open + 1:release_close]
-          # Remove both Groovy assignment styles, including Flutter's default debug override.
-          release_body = re.sub(r'(?m)^\s*signingConfig\s*=?\s*signingConfigs\.\w+\s*
-          release_body = '\n            signingConfig signingConfigs.release\n' + release_body
+          # Remove any existing release signing assignment, then set the verified release config.
+          release_body, removed = re.subn(
+              r'(?m)^\\s*signingConfig\\s*=?\\s*signingConfigs\\.\\w+\\s*$',
+              '',
+              release_body,
+          )
+          if re.search(r'(?m)^\\s*signingConfig\\s*=?\\s*signingConfigs\\.debug\\s*$', release_body):
+              raise SystemExit('Debug signing override remains in release build type')
+          release_body = '\\n            signingConfig signingConfigs.release\\n' + release_body
           build = build[:release_open + 1] + release_body + build[release_close:]
 
           gradle.write_text(build)
           print('Configured release signing from android/key.properties')
-          print('\n'.join(line for line in build.splitlines() if 'signingConfig' in line or 'keyAlias' in line))
+          print('\\n'.join(line for line in build.splitlines() if 'signingConfig' in line or 'keyAlias' in line))
           PY
       - run: flutter pub get
       - run: dart format lib test
