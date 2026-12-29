@@ -79,6 +79,8 @@ class ReminderNotificationService {
               icon: '@mipmap/ic_launcher',
             ),
           ),
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           payload: 'bill:$billId',
         );
