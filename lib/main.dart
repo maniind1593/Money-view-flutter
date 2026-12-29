@@ -1597,7 +1597,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             const SizedBox(width: 10),
                             Text(
                               '${(item.value / expenses * 100).round()}%',
-                              style: const TextStyle(color: Colors.white70),
+                              style: TextStyle(color: widget.store.darkMode ? Colors.white70 : const Color(0xff52627a)),
                             ),
                           ],
                         ),
@@ -2579,8 +2579,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               Expanded(
                                 child: Text(
                                   item.key,
-                                  style: const TextStyle(
-                                      color: Colors.white,
+                                  style: TextStyle(
+                                      color: widget.store.darkMode ? Colors.white : const Color(0xff17243b),
                                       fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -2609,22 +2609,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(money(item.value),
-                                      style: const TextStyle(
-                                          color: Colors.white,
+                                      style: TextStyle(
+                                          color: widget.store.darkMode ? Colors.white : const Color(0xff17243b),
                                           fontWeight: FontWeight.w600)),
                                   if ((widget.store.categoryBudgets[item.key] ??
                                           0) >
                                       0)
                                     Text(
                                       'of ${money(widget.store.categoryBudgets[item.key]!)}',
-                                      style: const TextStyle(
-                                          color: Colors.white54, fontSize: 10),
+                                      style: TextStyle(
+                                          color: widget.store.darkMode ? Colors.white54 : const Color(0xff687994), fontSize: 10),
                                     ),
                                 ],
                               ),
                               const SizedBox(width: 4),
                               const Icon(Icons.edit_outlined,
-                                  size: 15, color: Colors.white54),
+                                  size: 15, color: widget.store.darkMode ? Colors.white54 : const Color(0xff687994)),
                             ],
                           ),
                         ),
