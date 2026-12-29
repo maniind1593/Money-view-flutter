@@ -3843,7 +3843,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (result != null) {
       await widget.store.addBill(result.$1, result.$2, result.$3);
       await _syncBillReminders();
-      if (mounted) _message('Bill reminder saved. Notification scheduled for 9:00 AM on the due date.');
+      if (mounted) {
+        _message('Bill reminder saved. Notification scheduled for 9:00 AM on the due date.');
+      }
     }
     name.dispose();
     amount.dispose();
