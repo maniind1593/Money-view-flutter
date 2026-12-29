@@ -116,7 +116,7 @@ jobs:
               raise SystemExit('Expected generated android/app/build.gradle')
           build = gradle.read_text()
           if 'import java.util.Properties' not in build:
-              build = 'import java.util.Properties\\nimport java.io.FileInputStream\\n\\n' + build
+              build = 'import java.util.Properties\nimport java.io.FileInputStream\n\n' + build
           if 'def keystoreProperties =' not in build:
               build = build.replace(
                   'plugins {',
@@ -147,10 +147,10 @@ jobs:
                   }
               }
           """
-              build = build.replace('    buildTypes {', signing + '\\n    buildTypes {', 1)
+              build = build.replace('    buildTypes {', signing + '\n    buildTypes {', 1)
           build, count = re.subn(
-              r'(buildTypes\\s*\\{\\s*release\\s*\\{)',
-              r'\\1\\n            signingConfig signingConfigs.release',
+              r'(buildTypes\s*\{\s*release\s*\{)',
+              r'\1\n            signingConfig signingConfigs.release',
               build,
               count=1,
           )
