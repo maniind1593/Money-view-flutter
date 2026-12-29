@@ -82,6 +82,102 @@ jobs:
                   )
           manifest.write_text(xml)
           PY
+      - name: Configure persistent Android release signing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required GitHub Actions secret for $name."
+              exit 1
+            fi
+          done
+          mkdir -p android/app
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          test -s android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gradle = Path('android/app/build.gradle')
+          if not gradle.exists():
+              raise SystemExit('Expected generated android/app/build.gradle')
+          build = gradle.read_text()
+          if 'import java.util.Properties' not in build:
+              build = 'import java.util.Properties\\nimport java.io.FileInputStream\\n\\n' + build
+          if 'def keystoreProperties =' not in build:
+              build = build.replace(
+                  'plugins {',
+                  '''plugins {''',
+                  1,
+              )
+              end = build.find('}', build.find('plugins {')) + 1
+              if end <= 0:
+                  raise SystemExit('Could not locate Gradle plugins block')
+              props = """
+          
+          def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('key.properties')
+          if (!keystorePropertiesFile.exists()) {
+              throw new GradleException('Signing key.properties is missing')
+          }
+          keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          """
+              build = build[:end] + props + build[end:]
+          if 'signingConfigs {' not in build:
+              signing = """
+              signingConfigs {
+                  release {
+                      keyAlias keystoreProperties['keyAlias']
+                      keyPassword keystoreProperties['keyPassword']
+                      storeFile file(keystoreProperties['storeFile'])
+                      storePassword keystoreProperties['storePassword']
+                  }
+              }
+          """
+              build = build.replace('    buildTypes {', signing + '\\n    buildTypes {', 1)
+          build, count = re.subn(
+              r'(buildTypes\\s*\\{\\s*release\\s*\\{)',
+              r'\\1\\n            signingConfig signingConfigs.release',
+              build,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit('Could not attach persistent keystore to release build type')
+          gradle.write_text(build)
+          PY
+      - name: Verify production APK certificate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Android apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signer-verification.txt
+          ACTUAL="$(sed -n 's/.*certificate SHA-256 digest: //p' signer-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="6f4f74fdc04f64bb4c5d9ab4b059c7e0809cc79518c50eb7614005c04f54a1c4"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::APK certificate does not match the verified Pocket Money keystore."
+            exit 1
+          fi
+          echo "Verified: APK is signed with the persistent Pocket Money keystore."
       - run: flutter pub get
       - run: dart format lib test
       - run: flutter analyze
