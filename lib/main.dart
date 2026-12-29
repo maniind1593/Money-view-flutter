@@ -915,7 +915,9 @@ class _ProfileSetupGateState extends State<ProfileSetupGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.store.nickname.trim().isNotEmpty) return widget.child;
+    if (widget.store.nickname.trim().isNotEmpty) {
+      return widget.child;
+    }
     return Scaffold(
       backgroundColor: navy,
       body: SafeArea(
@@ -4099,7 +4101,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    if (_unlocked) return widget.child;
+    if (_unlocked) {
+      return widget.child;
+    }
     return Scaffold(
       backgroundColor: navy,
       body: SafeArea(
