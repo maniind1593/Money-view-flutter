@@ -242,7 +242,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: app_version
         run: |
-          VERSION="$(sed -n 's/^version: \\([^+]*\\).*/\\1/p' pubspec.yaml)"
+          VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
           if [ -z "$VERSION" ]; then
             echo "::error::Could not read app version from pubspec.yaml."
             exit 1
