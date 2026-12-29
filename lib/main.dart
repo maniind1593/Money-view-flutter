@@ -4039,7 +4039,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   }
 
   Future<void> _verifyPin() async {
-    if (_checking) return;
+    if (_checking) {
+      return;
+    }
     final remaining = await widget.security.pinLockoutRemaining();
     if (remaining > Duration.zero) {
       if (mounted) {
@@ -4049,7 +4051,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       return;
     }
     final enteredPin = _pinController.text;
-    if (enteredPin.isEmpty) return;
+    if (enteredPin.isEmpty) {
+      return;
+    }
     setState(() { _checking = true; _error = null; });
     final accepted = await widget.security.verifyPin(enteredPin);
     if (!mounted) {
