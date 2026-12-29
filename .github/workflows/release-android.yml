@@ -129,7 +129,11 @@ jobs:
           for permission in (
               'android.permission.USE_BIOMETRIC',
               'android.permission.POST_NOTIFICATIONS',
+              'android.permission.INTERNET',
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.POST_NOTIFICATIONS',
               'android.permission.REQUEST_INSTALL_PACKAGES',
+              'android.permission.RECEIVE_BOOT_COMPLETED',
           ):
               if permission not in xml:
                   xml = xml.replace(
@@ -137,6 +141,9 @@ jobs:
                       f'    <uses-permission android:name="{permission}" />' + chr(10) + '    <application',
                       1,
                   )
+          if 'com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver' not in xml:
+              receivers = """\n              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n                  <intent-filter>\n                      <action android:name="android.intent.action.BOOT_COMPLETED" />\n                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n                      <action android:name="android.intent.action.QUICKBOOT_POWERON" />\n                  </intent-filter>\n              </receiver>\n              """
+              xml = xml.replace('</application>', receivers + '\n    </application>')
           manifest.write_text(xml)
           PY
       - name: Configure persistent app signing
