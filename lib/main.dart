@@ -694,13 +694,13 @@ class MoneyViewApp extends StatelessWidget {
               textStyle: TextStyle(color: Color(0xff17243b)),
             ),
             appBarTheme: const AppBarTheme(
-              backgroundColor: lightSurface,
-              foregroundColor: Color(0xff14213d),
+              backgroundColor: navy,
+              foregroundColor: Colors.white,
               centerTitle: false,
               elevation: 0,
               scrolledUnderElevation: 0,
               titleTextStyle: TextStyle(
-                color: Color(0xff14213d),
+                color: Colors.white,
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
               ),
@@ -714,10 +714,10 @@ class MoneyViewApp extends StatelessWidget {
               ),
             ),
             navigationBarTheme: NavigationBarThemeData(
-              height: 72,
-              elevation: 0,
+              height: 76,
+              elevation: 8,
               backgroundColor: Colors.white,
-              indicatorColor: store.themeColor.withOpacity(.12),
+              indicatorColor: const Color(0xffdceaff),
               surfaceTintColor: Colors.transparent,
               labelTextStyle: WidgetStateProperty.resolveWith(
                 (states) => TextStyle(
@@ -947,6 +947,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ];
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xff073b91), Color(0xff0869dc)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         title: Text(title),
         leading: tab == 4 && moreItem != null
             ? IconButton(
@@ -1930,10 +1939,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _settingsPage() => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          Text(
             'Preferences',
-            style: TextStyle(
-              color: Colors.white,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 22,
               fontWeight: FontWeight.w700,
             ),
@@ -2143,7 +2152,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
               'Accent color',
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           for (final entry in uiThemes.entries)
@@ -3968,11 +3977,15 @@ Widget _hero(BuildContext context, {required Widget child}) => Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
       decoration: BoxDecoration(
-        color: const Color(0xff12263a),
-        borderRadius: BorderRadius.circular(18),
-        border: const Border(
-          bottom: BorderSide(color: Color(0xffd99a1e), width: 4),
+        gradient: const LinearGradient(
+          colors: [Color(0xff073b91), Color(0xff0869dc)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(color: Color(0x220b4da8), blurRadius: 18, offset: Offset(0, 8)),
+        ],
       ),
       child: child,
     );
