@@ -193,18 +193,18 @@ jobs:
           release_body = build[release_open + 1:release_close]
           # Remove any existing release signing assignment, then set the verified release config.
           release_body, removed = re.subn(
-              r'(?m)^\\s*signingConfig\\s*=?\\s*signingConfigs\\.\\w+\\s*$',
+              r'(?m)^\s*signingConfig\s*=?\s*signingConfigs\.\w+\s*$',
               '',
               release_body,
           )
-          if re.search(r'(?m)^\\s*signingConfig\\s*=?\\s*signingConfigs\\.debug\\s*$', release_body):
+          if re.search(r'(?m)^\s*signingConfig\s*=?\s*signingConfigs\.debug\s*$', release_body):
               raise SystemExit('Debug signing override remains in release build type')
-          release_body = '\\n            signingConfig signingConfigs.release\\n' + release_body
+          release_body = '\n            signingConfig signingConfigs.release\n' + release_body
           build = build[:release_open + 1] + release_body + build[release_close:]
 
           gradle.write_text(build)
           print('Configured release signing from android/key.properties')
-          print('\\n'.join(line for line in build.splitlines() if 'signingConfig' in line or 'keyAlias' in line))
+          print('\n'.join(line for line in build.splitlines() if 'signingConfig' in line or 'keyAlias' in line))
           PY
       - run: flutter pub get
       - run: dart format lib test
