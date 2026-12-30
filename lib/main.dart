@@ -3588,6 +3588,76 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     noteController.dispose();
   }
 
+  Future<void> _exportBackupFile(String format) async {
+    final backup = jsonDecode(widget.store.exportBackup()) as Map<String, dynamic>;
+    String content;
+    if (format == 'json') {
+      content = const JsonEncoder.withIndent('  ').convert(backup);
+    } else if (format == 'txt') {
+      content = 'Pocket Tracker backup\\nDo not edit the data block below.\\n\\n' + const JsonEncoder.withIndent('  ').convert(backup);
+    } else {
+      final rows = <List<dynamic>>[['record_type', 'payload_json']];
+      for (final key in ['entries', 'goals', 'bills', 'remittances', 'debts']) {
+        final values = backup[key];
+        if (values is List) {
+          for (final value in values) {
+            rows.add([key, jsonEncode(value)]);
+          }
+        }
+      }
+      final settings = Map<String, dynamic>.from(backup)..removeWhere((key, _) => ['entries', 'goals', 'bills', 'remittances', 'debts'].contains(key));
+      rows.add(['settings', jsonEncode(settings)]);
+      content = const ListToCsvConverter().convert(rows);
+    }
+    final bytes = Uint8List.fromList(utf8.encode(content));
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save Pocket Tracker backup',
+      fileName: 'pocket_tracker_backup.$format',
+      type: FileType.custom,
+      allowedExtensions: [format],
+      bytes: bytes,
+    );
+    if (mounted && path != null) _message('Backup exported as .$format.');
+  }
+
+  Future<void> _restoreBackupFile() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json', 'csv', 'txt'],
+      withData: true,
+      allowMultiple: false,
+    );
+    if (picked == null || picked.files.single.bytes == null || !mounted) return;
+    final file = picked.files.single;
+    final raw = utf8.decode(file.bytes!, allowMalformed: false);
+    String backupText;
+    if (file.extension?.toLowerCase() == 'csv') {
+      final rows = const CsvToListConverter().convert(raw);
+      if (rows.isEmpty || rows.first.length < 2 || rows.first[0] != 'record_type') {
+        throw const FormatException('Unsupported CSV backup format.');
+      }
+      final restored = <String, dynamic>{
+        'entries': <dynamic>[], 'goals': <dynamic>[], 'bills': <dynamic>[],
+        'remittances': <dynamic>[], 'debts': <dynamic>[],
+      };
+      for (final row in rows.skip(1)) {
+        if (row.length < 2) continue;
+        final type = row[0].toString();
+        final payload = jsonDecode(row[1].toString());
+        if (type == 'settings' && payload is Map<String, dynamic>) {
+          restored.addAll(payload);
+        } else if (restored[type] is List && payload is Map<String, dynamic>) {
+          (restored[type] as List).add(payload);
+        }
+      }
+      backupText = jsonEncode(restored);
+    } else {
+      backupText = raw.replaceFirst(RegExp(r'^Pocket Tracker backup\\s*Do not edit the data block below\\s*'), '').trim();
+    }
+    await widget.store.importBackup(backupText);
+    if (mounted) _message('Backup restored from ${file.name}.');
+  }
+
   Future<void> _backupDialog() async {
     final controller = TextEditingController();
     await showDialog<void>(
@@ -3602,6 +3672,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const Text(
                 'Your data stays on this device. Copy a backup to move it to another phone. You can paste a Pocket Money web-app backup here to import its entries.',
               ),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(onPressed: () => _exportBackupFile('json'), icon: const Icon(Icons.data_object), label: const Text('Export JSON')),
+                OutlinedButton.icon(onPressed: () => _exportBackupFile('csv'), icon: const Icon(Icons.table_chart_outlined), label: const Text('Export CSV')),
+                OutlinedButton.icon(onPressed: () => _exportBackupFile('txt'), icon: const Icon(Icons.text_snippet_outlined), label: const Text('Export TXT')),
+              ]),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(onPressed: () async {
+                try { await _restoreBackupFile(); } on FormatException catch (error) { if (mounted) _message('Invalid backup: ${error.message}'); } catch (error) { if (mounted) _message('Could not restore file: $error'); }
+              }, icon: const Icon(Icons.folder_open), label: const Text('Restore from JSON / CSV / TXT')),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () async {
