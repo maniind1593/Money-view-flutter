@@ -34,7 +34,7 @@ const expenseOrange = Color(0xffff9e0b);
 const lightSurface = Color(0xfff7f9fd);
 const lightCard = Color(0xffffffff);
 const uiThemes = <String, (String, Color)>{
-  'blue': ('Ocean Blue', accentBlue),
+  'blue': ('Wallet Green', accentBlue),
   'teal': ('Calm Teal', Color(0xff00a899)),
   'violet': ('Royal Violet', Color(0xff9a70ff)),
 };
@@ -3662,6 +3662,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } else {
       backupText = raw.trim();
     }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Replace current app data?'),
+        content: Text('Restore ${file.name}? This replaces the current entries, goals, bills, debts and remittance records.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restore')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     await widget.store.importBackup(backupText);
     if (mounted) _message('Backup restored from ${file.name}.');
   }
