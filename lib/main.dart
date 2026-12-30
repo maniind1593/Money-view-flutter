@@ -490,28 +490,28 @@ class MoneyStore extends ChangeNotifier {
         ? importedBudgetValue.toDouble()
         : budget;
     final rawCategoryBudgets = decoded['categoryBudgets'] ?? decoded['cb'];
-    final importedCategoryBudgets = rawCategoryBudgets is Map
-        ? rawCategoryBudgets.map((key, value) {
-            final category = key.toString();
-            final oldCategory = const {
-                  'food': 'Food',
-                  'tea': 'Tea',
-                  'move': 'Travel',
-                  'fuel': 'Fuel',
-                  'shop': 'Groceries',
-                  'bill': 'Bills',
-                  'buy': 'Shopping',
-                  'care': 'Health',
-                  'sal': 'Salary',
-                  'other': 'Other',
-                }[category] ??
-                category;
-            return MapEntry(
-              oldCategory,
-              value is num && value.isFinite && value > 0 ? value.toDouble() : 0,
-            );
-          })
-        : <String, double>{};
+    final importedCategoryBudgets = <String, double>{};
+    if (rawCategoryBudgets is Map) {
+      for (final entry in rawCategoryBudgets.entries) {
+        final category = entry.key.toString();
+        final oldCategory = const {
+              'food': 'Food',
+              'tea': 'Tea',
+              'move': 'Travel',
+              'fuel': 'Fuel',
+              'shop': 'Groceries',
+              'bill': 'Bills',
+              'buy': 'Shopping',
+              'care': 'Health',
+              'sal': 'Salary',
+              'other': 'Other',
+            }[category] ??
+            category;
+        final value = entry.value;
+        importedCategoryBudgets[oldCategory] =
+            value is num && value.isFinite && value > 0 ? value.toDouble() : 0;
+      }
+    }
     final importedRateValue = decoded['rate'] ?? decoded['fx'];
     final importedRate = importedRateValue is num &&
             importedRateValue.isFinite &&
