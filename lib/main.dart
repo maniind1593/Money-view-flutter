@@ -8,6 +8,9 @@ import 'app_update.dart';
 import 'reminder_service.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:file_picker/file_picker.dart';
+import 'package:csv/csv.dart';
+import 'gold_price_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const categories = <String, (String, IconData)>{
@@ -134,18 +137,24 @@ class RecurringBill {
     required this.name,
     required this.amount,
     required this.day,
+    this.hour = 9,
+    this.minute = 0,
   });
 
   final String id;
   final String name;
   final double amount;
   final int day;
+  final int hour;
+  final int minute;
 
   Map<String, Object?> toJson() => {
         'id': id,
         'name': name,
         'amount': amount,
         'day': day,
+        'hour': hour,
+        'minute': minute,
       };
 
   factory RecurringBill.fromJson(Map<String, dynamic> json) => RecurringBill(
@@ -153,6 +162,8 @@ class RecurringBill {
         name: json['name'] as String,
         amount: (json['amount'] as num).toDouble(),
         day: (json['day'] as num).toInt(),
+        hour: (json['hour'] as num?)?.toInt() ?? 9,
+        minute: (json['minute'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -601,13 +612,15 @@ class MoneyStore extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> addBill(String name, double amount, int day) async {
+  Future<void> addBill(String name, double amount, int day, {int hour = 9, int minute = 0}) async {
     bills.add(
       RecurringBill(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         name: name,
         amount: amount,
         day: day,
+        hour: hour,
+        minute: minute,
       ),
     );
     await _save();
@@ -1047,6 +1060,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           'name': bill.name,
           'amount': bill.amount,
           'day': bill.day,
+          'hour': bill.hour,
+          'minute': bill.minute,
         },
     ]);
   }
@@ -1947,6 +1962,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (moreItem == 'Currency Exchange') {
       return _exchangePage();
     }
+    if (moreItem == 'Gold Rates') {
+      return const GoldPricePage();
+    }
     if (moreItem == 'Calculators') {
       return _calculatorPage();
     }
@@ -1987,6 +2005,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'Convert SAR and INR; save remittance history',
         Icons.currency_exchange,
         widget.store.themeColor,
+      ),
+      (
+        'Gold Rates',
+        'Live 24K and 22K gold prices in SAR and INR',
+        Icons.monetization_on_outlined,
+        const Color(0xffd6a63a),
       ),
       (
         'Debt Tracker',
@@ -2289,7 +2313,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         Text('Recurring Bill Reminders', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Text('Monthly bill notifications are scheduled for 9:00 AM on each due date.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text('Monthly bill notifications use the date and time selected for each bill.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         if (!_reminderPermissionGranted)
           const Padding(
             padding: EdgeInsets.only(top: 8),
@@ -2316,7 +2340,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: ListTile(
                 leading: const Icon(Icons.event_repeat),
                 title: Text(bill.name),
-                subtitle: Text('Due on day ${bill.day} of each month'),
+                subtitle: Text('Monthly · day ${bill.day} at ${TimeOfDay(hour: bill.hour, minute: bill.minute).format(context)}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -3783,8 +3807,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _billDialog() async {
     final name = TextEditingController();
     final amount = TextEditingController();
-    final day = TextEditingController(text: '18');
-    final result = await showDialog<(String, double, int)>(
+    var dueDate = DateTime.now().add(const Duration(days: 1));
+    var dueTime = const TimeOfDay(hour: 9, minute: 0);
+    final result = await showDialog<(String, double, int, int, int)>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Add recurring bill'),
@@ -3800,11 +3825,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Amount (₹)'),
             ),
-            TextField(
-              controller: day,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Due day (1-31)'),
-            ),
+            StatefulBuilder(builder: (context, refresh) => Column(children: [
+              ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.calendar_month), title: const Text('First due date'), subtitle: Text(_shortDate(dueDate)), onTap: () async { final picked = await showDatePicker(context: context, initialDate: dueDate, firstDate: DateTime.now(), lastDate: DateTime(2100)); if (picked != null) refresh(() => dueDate = picked); }),
+              ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.access_time), title: const Text('Reminder time'), subtitle: Text(dueTime.format(context)), onTap: () async { final picked = await showTimePicker(context: context, initialTime: dueTime); if (picked != null) refresh(() => dueTime = picked); }),
+            ])),
           ],
         ),
         actions: [
@@ -3815,18 +3839,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           FilledButton(
             onPressed: () {
               final parsedAmount = double.tryParse(amount.text);
-              final parsedDay = int.tryParse(day.text);
-              if (name.text.trim().isNotEmpty &&
-                  parsedAmount != null &&
-                  parsedAmount > 0 &&
-                  parsedDay != null &&
-                  parsedDay >= 1 &&
-                  parsedDay <= 31) {
-                Navigator.pop(dialogContext, (
-                  name.text.trim(),
-                  parsedAmount,
-                  parsedDay,
-                ));
+              if (name.text.trim().isNotEmpty && parsedAmount != null && parsedAmount > 0) {
+                Navigator.pop(dialogContext, (name.text.trim(), parsedAmount, dueDate.day, dueTime.hour, dueTime.minute));
               }
             },
             child: const Text('Add'),
@@ -3837,11 +3851,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!mounted) {
       name.dispose();
       amount.dispose();
-      day.dispose();
       return;
     }
     if (result != null) {
-      await widget.store.addBill(result.$1, result.$2, result.$3);
+      await widget.store.addBill(result.$1, result.$2, result.$3, hour: result.$4, minute: result.$5);
       await _syncBillReminders();
       if (mounted) {
         _message('Bill reminder saved. Notification scheduled for 9:00 AM on the due date.');
