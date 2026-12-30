@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show log, pi, pow;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'app_security.dart';
@@ -4300,24 +4299,27 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: accentBlue, fontSize: 20, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  const Text('Pocket Money is locked',
+                  Text(widget.security.hasPin ? 'Pocket Money is locked' : 'Secure your Pocket Tracker',
                     style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  const Text('Enter your app PIN to continue.',
+                  Text(widget.security.hasPin ? 'Enter your app PIN to continue.' : 'Create a secure PIN to protect your money records.',
                     style: TextStyle(color: Colors.white70)),
                   const SizedBox(height: 22),
-                  TextField(
-                    controller: _pinController,
-                    obscureText: true,
-                    keyboardType: TextInputType.number,
-                    maxLength: 8,
-                    textAlign: TextAlign.center,
-                    onSubmitted: (_) => _verifyPin(),
-                    decoration: const InputDecoration(
-                      labelText: '4–8 digit PIN', counterText: '',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
+                  if (widget.security.hasPin)
+                    TextField(
+                      controller: _pinController,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: 8,
+                      textAlign: TextAlign.center,
+                      onSubmitted: (_) => _verifyPin(),
+                      decoration: const InputDecoration(
+                        labelText: '4–8 digit PIN', counterText: '',
+                        border: OutlineInputBorder(),
+                      ),
+                    )
+                  else
+                    const Text('Your PIN is stored securely on this device.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
                   if (_error != null) ...[
                     const SizedBox(height: 8),
                     Text(_error!, style: const TextStyle(color: Colors.redAccent)),
@@ -4326,8 +4328,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: _checking || _lockoutSeconds > 0 ? null : _verifyPin,
-                      child: Text(_checking ? 'Checking…' : 'Unlock'),
+                      onPressed: _checking || _lockoutSeconds > 0 ? null : (widget.security.hasPin ? _verifyPin : _setupPin),
+                      child: Text(_checking ? 'Checking…' : (widget.security.hasPin ? 'Unlock' : 'Create secure PIN')),
                     ),
                   ),
                   if (widget.security.biometricEnabled) ...[
