@@ -94,6 +94,7 @@ class _GoldPricePageState extends State<GoldPricePage> {
             _priceRow('24K retail / gram', _number(retail24, currency)),
             _priceRow('22K retail / gram', _number(retail22, currency)),
             _priceRow('24K spot / gram', _number(spot24, currency)),
+            _priceRow('Quote updated', DateTime.tryParse(data?['updated']?.toString() ?? '')?.toLocal().toString() ?? 'Unavailable'),
           ],
         ),
       ),
