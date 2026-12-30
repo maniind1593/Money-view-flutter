@@ -57,7 +57,11 @@ class ReminderNotificationService {
         final month = DateTime(currentMonth.year, currentMonth.month + offset, 1);
         final lastDay = DateTime(month.year, month.month + 1, 0).day;
         final day = math.min(dueDay, lastDay);
-        if (month.isBefore(firstMonth) || DateTime(month.year, month.month, day).isBefore(DateTime(startDate.year, startDate.month, startDate.day))) continue;
+        if (month.isBefore(firstMonth) ||
+            DateTime(month.year, month.month, day)
+                .isBefore(DateTime(startDate.year, startDate.month, startDate.day))) {
+          continue;
+        }
         final scheduled = tz.TZDateTime(
           tz.local,
           month.year,
