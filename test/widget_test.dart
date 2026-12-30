@@ -22,6 +22,16 @@ class _TestSecurity extends AppSecurity {
   Future<Duration> recordFailedPinAttempt() async => Duration.zero;
 }
 
+Future<void> _tapTile(WidgetTester tester, String label) async {
+  final tile = find.ancestor(
+    of: find.text(label),
+    matching: find.byType(ListTile),
+  );
+  await tester.ensureVisible(tile);
+  await tester.tap(tile);
+  await tester.pumpAndSettle();
+}
+
 Future<MoneyStore> _launchUnlocked(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
   final store = MoneyStore(await SharedPreferences.getInstance());
@@ -55,7 +65,9 @@ void main() {
 
     expect(store.userName, 'Mani User');
     expect(store.nickname, 'Mani');
-    expect(find.text('Secure your Pocket Tracker'), findsOneWidget);
+    // The test security stub already has a PIN, so the app correctly shows
+    // the locked state after profile setup rather than the first-run PIN setup.
+    expect(find.text('Pocket Money is locked'), findsOneWidget);
   });
 
   testWidgets('home and More expose the expected navigation shortcuts',
@@ -67,13 +79,18 @@ void main() {
     expect(find.text('Reports'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
 
-    await tester.tap(find.text('More'));
+    await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
     expect(find.text('Goals'), findsOneWidget);
     expect(find.text('Calculators'), findsOneWidget);
     expect(find.text('Currency Exchange'), findsOneWidget);
     expect(find.text('Gold Rates'), findsOneWidget);
-    expect(find.text('Debt Tracker'), findsOneWidget);
+    final debtTile = find.ancestor(
+      of: find.text('Debt Tracker'),
+      matching: find.byType(ListTile),
+    );
+    await tester.ensureVisible(debtTile);
+    expect(debtTile, findsOneWidget);
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
@@ -90,8 +107,7 @@ void main() {
     await _launchUnlocked(tester);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Reminder'));
-    await tester.pumpAndSettle();
+    await _tapTile(tester, 'Reminder');
 
     expect(find.text('Recurring Bill Reminders'), findsOneWidget);
     expect(
@@ -109,7 +125,7 @@ void main() {
   testWidgets('currency exchange and gold rate pages are reachable',
       (tester) async {
     await _launchUnlocked(tester);
-    await tester.tap(find.text('More'));
+    await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Currency Exchange'));
@@ -163,8 +179,7 @@ void main() {
     final store = await _launchUnlocked(tester);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Debt Tracker'));
-    await tester.pumpAndSettle();
+    await _tapTile(tester, 'Debt Tracker');
 
     expect(find.text('Debt overview'), findsOneWidget);
     expect(find.text('Add debt record'), findsOneWidget);
