@@ -26,6 +26,10 @@ class AppUpdateService extends ChangeNotifier {
   String? error;
   bool checking = false;
   bool downloading = false;
+  bool installing = false;
+  double downloadProgress = 0;
+  int downloadBytesReceived = 0;
+  int? downloadTotalBytes;
   bool updateAvailable = false;
 
   Future<void> initialize() async {
@@ -148,16 +152,46 @@ class AppUpdateService extends ChangeNotifier {
     final url = apkUrl;
     if (url == null || downloading || kIsWeb) return;
     downloading = true;
+    installing = false;
+    downloadProgress = 0;
+    downloadBytesReceived = 0;
+    downloadTotalBytes = null;
     error = null;
     notifyListeners();
+
+    final client = http.Client();
     try {
-      final response = await http.get(Uri.parse(url)).timeout(
-            const Duration(minutes: 3),
-          );
-      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      final request = http.Request('GET', Uri.parse(url));
+      final response = await client.send(request).timeout(
+        const Duration(minutes: 3),
+      );
+      if (response.statusCode != 200) {
         throw StateError('APK download failed (${response.statusCode}).');
       }
-      final filePath = await update_file.saveDownloadedApk(response.bodyBytes);
+
+      final totalBytes = response.contentLength;
+      downloadTotalBytes = totalBytes > 0 ? totalBytes : null;
+      final bytes = <int>[];
+      await for (final chunk in response.stream.timeout(
+        const Duration(minutes: 3),
+      )) {
+        bytes.addAll(chunk);
+        downloadBytesReceived += chunk.length;
+        if (downloadTotalBytes != null) {
+          downloadProgress = (downloadBytesReceived / downloadTotalBytes!)
+              .clamp(0.0, 1.0);
+        }
+        notifyListeners();
+      }
+      if (bytes.isEmpty) {
+        throw StateError('The downloaded APK is empty.');
+      }
+      downloadProgress = 1;
+      notifyListeners();
+
+      final filePath = await update_file.saveDownloadedApk(bytes);
+      installing = true;
+      notifyListeners();
       final result = await OpenFilex.open(
         filePath,
         type: 'application/vnd.android.package-archive',
@@ -168,7 +202,9 @@ class AppUpdateService extends ChangeNotifier {
     } catch (exception) {
       error = 'Could not download or open the installer: $exception';
     } finally {
+      client.close();
       downloading = false;
+      installing = false;
       notifyListeners();
     }
   }
