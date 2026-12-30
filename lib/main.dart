@@ -705,7 +705,7 @@ class MoneyViewApp extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: store,
         builder: (context, _) => MaterialApp(
-          title: 'Pocket Money',
+          title: 'Pocket Tracker',
           debugShowCheckedModeBanner: false,
           themeMode: store.darkMode ? ThemeMode.dark : ThemeMode.light,
           builder: (context, child) => MediaQuery(
@@ -970,7 +970,7 @@ class _ProfileSetupGateState extends State<ProfileSetupGate> {
                       style: const TextStyle(color: accentBlue, fontSize: 18,
                           fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  const Text('Welcome to Pocket Money',
+                  const Text('Welcome to Pocket Tracker',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white, fontSize: 25,
                           fontWeight: FontWeight.w800)),
@@ -2270,7 +2270,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const Card(
             child: ListTile(
               leading: Icon(Icons.info_outline),
-              title: Text('Pocket Money'),
+              title: Text('Pocket Tracker'),
               subtitle: Text('Offline-first personal finance tracker'),
             ),
           ),
@@ -2338,7 +2338,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if (!_reminderPermissionGranted)
           const Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('Allow Pocket Money notifications in Android Settings to receive bill alerts.', style: TextStyle(color: Colors.orange)),
+            child: Text('Allow Pocket Tracker notifications in Android Settings to receive bill alerts.', style: TextStyle(color: Colors.orange)),
           ),
         const SizedBox(height: 14),
         FilledButton.icon(
@@ -4312,7 +4312,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: accentBlue, fontSize: 20, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  Text(widget.security.hasPin ? 'Pocket Money is locked' : 'Secure your Pocket Tracker',
+                  Text(widget.security.hasPin ? 'Pocket Tracker is locked' : 'Secure your Pocket Tracker',
                     style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Text(widget.security.hasPin ? 'Enter your app PIN to continue.' : 'Create a secure PIN to protect your money records.',
