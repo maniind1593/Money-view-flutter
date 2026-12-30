@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show log, pi, pow;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'app_security.dart';
