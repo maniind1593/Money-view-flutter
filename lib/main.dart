@@ -364,13 +364,14 @@ class MoneyStore extends ChangeNotifier {
     if (rawEntries is! List) {
       throw const FormatException('Backup does not contain expense entries.');
     }
+    final legacy = decoded.containsKey('e');
     final importedEntries = <LedgerEntry>[];
     for (final raw in rawEntries) {
       if (raw is! Map<String, dynamic>) continue;
-      final legacy = decoded.containsKey('e');
       final amount = raw[legacy ? 'a' : 'amount'];
       final date = raw[legacy ? 'd' : 'date'];
       if (amount is! num ||
+          !amount.isFinite ||
           amount <= 0 ||
           date is! String ||
           !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) {
@@ -404,98 +405,92 @@ class MoneyStore extends ChangeNotifier {
           income: legacy ? raw['t'] == 'inc' : raw['income'] == true,
           currency: currency == 'SAR' ? 'SAR' : 'INR',
           originalAmount:
-              original is num ? original.toDouble() : amount.toDouble(),
+              original is num && original.isFinite && original > 0
+                  ? original.toDouble()
+                  : amount.toDouble(),
         ),
       );
     }
 
+    // Parse every collection into temporary values first. A malformed record
+    // must never leave the live store half-replaced.
     final rawGoals = decoded['goals'];
-    if (rawGoals is List) {
-      goals = rawGoals
-          .whereType<Map<String, dynamic>>()
-          .map((raw) {
-            final legacy = decoded.containsKey('e');
+    final importedGoals = rawGoals is List
+        ? rawGoals.whereType<Map<String, dynamic>>().map((raw) {
             final paid = raw['paid'];
             final saved = paid is Map
-                ? paid.values.whereType<num>().fold<double>(
+                ? paid.values.whereType<num>().where((value) => value.isFinite && value >= 0).fold<double>(
                       0,
                       (total, amount) => total + amount.toDouble(),
                     )
-                : (raw['saved'] as num?)?.toDouble() ?? 0;
+                : (raw['saved'] is num &&
+                        (raw['saved'] as num).isFinite &&
+                        (raw['saved'] as num) >= 0
+                    ? (raw['saved'] as num).toDouble()
+                    : 0.0);
+            final targetValue = legacy
+                ? raw['price'] ?? raw['loan']
+                : raw['target'];
+            final target = targetValue is num && targetValue.isFinite
+                ? targetValue.toDouble()
+                : 0.0;
             return SavingGoal(
-              id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
-                  .toString(),
+              id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch).toString(),
               name: (raw['name'] ?? 'Savings goal').toString(),
-              target: ((legacy ? raw['price'] ?? raw['loan'] : raw['target'])
-                          as num?)
-                      ?.toDouble() ??
-                  0,
+              target: target,
               saved: saved,
             );
-          })
-          .where((goal) => goal.target > 0)
-          .toList();
-    } else {
-      goals = [];
-    }
+          }).where((goal) => goal.target > 0).toList()
+        : <SavingGoal>[];
 
     final rawBills = decoded['bills'] ?? decoded['rec'];
-    bills = rawBills is List
-        ? rawBills
-            .whereType<Map<String, dynamic>>()
-            .map((raw) {
-              final legacy = decoded.containsKey('e');
-              final amount = raw[legacy ? 'amt' : 'amount'];
-              return RecurringBill(
-                id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
-                    .toString(),
-                name: (raw['name'] ?? 'Recurring bill').toString(),
-                amount: amount is num ? amount.toDouble() : 0,
-                day: ((raw['day'] as num?)?.toInt() ?? 1).clamp(1, 31).toInt(),
-              );
-            })
-            .where((bill) => bill.amount > 0)
-            .toList()
-        : [];
+    final importedBills = rawBills is List
+        ? rawBills.whereType<Map<String, dynamic>>().map((raw) {
+            final amount = raw[legacy ? 'amt' : 'amount'];
+            return RecurringBill(
+              id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch).toString(),
+              name: (raw['name'] ?? 'Recurring bill').toString(),
+              amount: amount is num && amount.isFinite ? amount.toDouble() : 0,
+              day: ((raw['day'] as num?)?.toInt() ?? 1).clamp(1, 31).toInt(),
+              hour: ((raw['hour'] as num?)?.toInt() ?? 9).clamp(0, 23).toInt(),
+              minute: ((raw['minute'] as num?)?.toInt() ?? 0).clamp(0, 59).toInt(),
+              startDate: raw['startDate']?.toString() ?? '',
+            );
+          }).where((bill) => bill.amount > 0).toList()
+        : <RecurringBill>[];
 
     final rawDebts = decoded['debts'];
-    debts = rawDebts is List
+    final importedDebts = rawDebts is List
         ? rawDebts
             .whereType<Map<String, dynamic>>()
             .map(DebtRecord.fromJson)
-            .where((item) => item.amount > 0 && item.person.trim().isNotEmpty)
+            .where((item) => item.amount.isFinite && item.amount > 0 && item.person.trim().isNotEmpty)
             .toList()
-        : [];
+        : <DebtRecord>[];
 
     final rawRemittances = decoded['remittances'] ?? decoded['rm'];
-    remittances = rawRemittances is List
-        ? rawRemittances
-            .whereType<Map<String, dynamic>>()
-            .map((raw) {
-              final legacy = decoded.containsKey('e');
-              final sar = raw[legacy ? 'sar' : 'sar'];
-              final itemRate = raw['rate'];
-              return Remittance(
-                id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch)
-                    .toString(),
-                date: (raw[legacy ? 'd' : 'date'] ?? dayKey(DateTime.now()))
-                    .toString(),
-                sar: sar is num ? sar.toDouble() : 0,
-                rate: itemRate is num ? itemRate.toDouble() : rate,
-                fee: (raw['fee'] as num?)?.toDouble() ?? 0,
-                note: (raw[legacy ? 'n' : 'note'] ?? '').toString(),
-              );
-            })
-            .where((item) => item.sar > 0 && item.rate > 0)
-            .toList()
-        : [];
+    final importedRemittances = rawRemittances is List
+        ? rawRemittances.whereType<Map<String, dynamic>>().map((raw) {
+            final sar = raw['sar'];
+            final itemRate = raw['rate'];
+            final fee = raw['fee'];
+            return Remittance(
+              id: (raw['id'] ?? DateTime.now().microsecondsSinceEpoch).toString(),
+              date: (raw[legacy ? 'd' : 'date'] ?? dayKey(DateTime.now())).toString(),
+              sar: sar is num && sar.isFinite ? sar.toDouble() : 0,
+              rate: itemRate is num && itemRate.isFinite ? itemRate.toDouble() : rate,
+              fee: fee is num && fee.isFinite ? fee.toDouble() : 0,
+              note: (raw[legacy ? 'n' : 'note'] ?? '').toString(),
+            );
+          }).where((item) => item.sar > 0 && item.rate > 0).toList()
+        : <Remittance>[];
 
-    entries = importedEntries;
-    if (decoded['budget'] is num || decoded['bud'] is num) {
-      budget = ((decoded['budget'] ?? decoded['bud']) as num).toDouble();
-    }
+    final importedBudgetValue = decoded['budget'] ?? decoded['bud'];
+    final importedBudget = importedBudgetValue is num && importedBudgetValue.isFinite
+        ? importedBudgetValue.toDouble()
+        : budget;
     final rawCategoryBudgets = decoded['categoryBudgets'] ?? decoded['cb'];
-    categoryBudgets = rawCategoryBudgets is Map
+    final importedCategoryBudgets = rawCategoryBudgets is Map
         ? rawCategoryBudgets.map((key, value) {
             final category = key.toString();
             final oldCategory = const {
@@ -513,26 +508,42 @@ class MoneyStore extends ChangeNotifier {
                 category;
             return MapEntry(
               oldCategory,
-              value is num ? value.toDouble() : 0,
+              value is num && value.isFinite && value > 0 ? value.toDouble() : 0,
             );
           })
-        : {};
-    if (decoded['rate'] is num || decoded['fx'] is num) {
-      rate = ((decoded['rate'] ?? decoded['fx']) as num).toDouble();
-    }
-    if (decoded['fontScale'] is num) {
-      fontScale =
-          (decoded['fontScale'] as num).toDouble().clamp(.85, 1.3).toDouble();
-    }
+        : <String, double>{};
+    final importedRateValue = decoded['rate'] ?? decoded['fx'];
+    final importedRate = importedRateValue is num &&
+            importedRateValue.isFinite &&
+            importedRateValue > 0
+        ? importedRateValue.toDouble()
+        : rate;
+    final importedFontScale = decoded['fontScale'] is num
+        ? (decoded['fontScale'] as num).toDouble().clamp(.85, 1.3).toDouble()
+        : fontScale;
     final importedUiTheme = decoded['uiTheme'];
-    if (importedUiTheme is String && uiThemes.containsKey(importedUiTheme)) {
-      uiTheme = importedUiTheme;
-    }
-    if (decoded['darkMode'] is bool) {
-      darkMode = decoded['darkMode'] as bool;
-    }
-    if (decoded['userName'] is String) userName = decoded['userName'] as String;
-    if (decoded['nickname'] is String) nickname = decoded['nickname'] as String;
+    final nextUiTheme = importedUiTheme is String && uiThemes.containsKey(importedUiTheme)
+        ? importedUiTheme
+        : uiTheme;
+    final nextDarkMode = decoded['darkMode'] is bool
+        ? decoded['darkMode'] as bool
+        : darkMode;
+    final nextUserName = decoded['userName'] is String ? decoded['userName'] as String : userName;
+    final nextNickname = decoded['nickname'] is String ? decoded['nickname'] as String : nickname;
+
+    entries = importedEntries;
+    goals = importedGoals;
+    bills = importedBills;
+    debts = importedDebts;
+    remittances = importedRemittances;
+    budget = importedBudget;
+    categoryBudgets = importedCategoryBudgets;
+    rate = importedRate;
+    fontScale = importedFontScale;
+    uiTheme = nextUiTheme;
+    darkMode = nextDarkMode;
+    userName = nextUserName;
+    nickname = nextNickname;
     await _save();
   }
 
