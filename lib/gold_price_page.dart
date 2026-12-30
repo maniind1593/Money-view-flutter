@@ -131,11 +131,7 @@ class _GoldPricePageState extends State<GoldPricePage> {
         const SizedBox(height: 8),
         const Text('Prices are indicative market estimates, not a jeweller quote. Jewellery making charges and shop-specific premiums may differ. Data refreshes about once per minute.', style: TextStyle(fontSize: 12)),
         const SizedBox(height: 6),
-        TextButton.icon(
-          onPressed: () {},
-          icon: const Icon(Icons.open_in_new, size: 16),
-          label: const Text('Price data by GoldPrice.Earth'),
-        ),
+        const Text('Source: GoldPrice.Earth · goldprice.earth', style: TextStyle(fontSize: 12, decoration: TextDecoration.underline)),
       ],
     ),
   );
