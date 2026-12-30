@@ -46,6 +46,8 @@ class ReminderNotificationService {
       final name = bill['name']?.toString() ?? 'Bill';
       final amount = (bill['amount'] as num?)?.toDouble() ?? 0;
       final dueDay = (bill['day'] as num?)?.toInt() ?? 1;
+      final hour = ((bill['hour'] as num?)?.toInt() ?? 9).clamp(0, 23);
+      final minute = ((bill['minute'] as num?)?.toInt() ?? 0).clamp(0, 59);
       if (billId.isEmpty || amount <= 0) continue;
 
       for (var offset = 0; offset < 12; offset++) {
@@ -57,7 +59,8 @@ class ReminderNotificationService {
           month.year,
           month.month,
           day,
-          9,
+          hour,
+          minute,
         );
         if (!scheduled.isAfter(now)) continue;
 
