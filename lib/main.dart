@@ -28,7 +28,7 @@ const categories = <String, (String, IconData)>{
 
 const navy = Color(0xff061329);
 const panelNavy = Color(0xff102344);
-const accentBlue = Color(0xff1677ff);
+const accentBlue = Color(0xff0fa968);
 const accentGreen = Color(0xff12cf79);
 const expenseOrange = Color(0xffff9e0b);
 const lightSurface = Color(0xfff7f9fd);
@@ -139,6 +139,7 @@ class RecurringBill {
     required this.day,
     this.hour = 9,
     this.minute = 0,
+    this.startDate = '',
   });
 
   final String id;
@@ -147,6 +148,7 @@ class RecurringBill {
   final int day;
   final int hour;
   final int minute;
+  final String startDate;
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -155,6 +157,7 @@ class RecurringBill {
         'day': day,
         'hour': hour,
         'minute': minute,
+        'startDate': startDate,
       };
 
   factory RecurringBill.fromJson(Map<String, dynamic> json) => RecurringBill(
@@ -164,6 +167,7 @@ class RecurringBill {
         day: (json['day'] as num).toInt(),
         hour: (json['hour'] as num?)?.toInt() ?? 9,
         minute: (json['minute'] as num?)?.toInt() ?? 0,
+        startDate: json['startDate'] as String? ?? dayKey(DateTime.now()),
       );
 }
 
@@ -612,7 +616,7 @@ class MoneyStore extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> addBill(String name, double amount, int day, {int hour = 9, int minute = 0}) async {
+  Future<void> addBill(String name, double amount, int day, {int hour = 9, int minute = 0, DateTime? startDate}) async {
     bills.add(
       RecurringBill(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -621,6 +625,7 @@ class MoneyStore extends ChangeNotifier {
         day: day,
         hour: hour,
         minute: minute,
+        startDate: dayKey(startDate ?? DateTime.now()),
       ),
     );
     await _save();
@@ -1062,6 +1067,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           'day': bill.day,
           'hour': bill.hour,
           'minute': bill.minute,
+          'startDate': bill.startDate.isEmpty ? dayKey(DateTime.now()) : bill.startDate,
         },
     ]);
   }
@@ -2340,7 +2346,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: ListTile(
                 leading: const Icon(Icons.event_repeat),
                 title: Text(bill.name),
-                subtitle: Text('Monthly · day ${bill.day} at ${TimeOfDay(hour: bill.hour, minute: bill.minute).format(context)}'),
+                subtitle: Text('From ${_shortDate(DateTime.tryParse(bill.startDate) ?? DateTime(DateTime.now().year, DateTime.now().month, bill.day))} · monthly at ${TimeOfDay(hour: bill.hour, minute: bill.minute).format(context)}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -3934,7 +3940,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     if (result != null) {
-      await widget.store.addBill(result.$1, result.$2, result.$3, hour: result.$4, minute: result.$5);
+      await widget.store.addBill(result.$1, result.$2, result.$3, hour: result.$4, minute: result.$5, startDate: dueDate);
       await _syncBillReminders();
       if (mounted) {
         _message('Bill reminder saved. Notification scheduled for 9:00 AM on the due date.');
@@ -4214,7 +4220,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.lock_rounded, size: 54, color: accentBlue),
+                  CircleAvatar(radius: 42, backgroundColor: accentBlue.withOpacity(.16), child: const Icon(Icons.account_balance_wallet_rounded, size: 48, color: accentBlue)),
                   const SizedBox(height: 18),
                   Text('${greetingForNow()}, ${widget.store.nickname}',
                     textAlign: TextAlign.center,
