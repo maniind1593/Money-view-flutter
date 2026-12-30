@@ -46,14 +46,17 @@ class ReminderNotificationService {
       final name = bill['name']?.toString() ?? 'Bill';
       final amount = (bill['amount'] as num?)?.toDouble() ?? 0;
       final dueDay = (bill['day'] as num?)?.toInt() ?? 1;
+      final startDate = DateTime.tryParse(bill['startDate']?.toString() ?? '') ?? DateTime(now.year, now.month, dueDay);
+      final startMonth = DateTime(startDate.year, startDate.month);
       final hour = ((bill['hour'] as num?)?.toInt() ?? 9).clamp(0, 23);
       final minute = ((bill['minute'] as num?)?.toInt() ?? 0).clamp(0, 59);
       if (billId.isEmpty || amount <= 0) continue;
 
       for (var offset = 0; offset < 12; offset++) {
-        final month = DateTime(now.year, now.month + offset, 1);
+        final month = DateTime(startMonth.year, startMonth.month + offset, 1);
         final lastDay = DateTime(month.year, month.month + 1, 0).day;
         final day = math.min(dueDay, lastDay);
+        if (DateTime(month.year, month.month, day).isBefore(DateTime(startDate.year, startDate.month, startDate.day))) continue;
         final scheduled = tz.TZDateTime(
           tz.local,
           month.year,
