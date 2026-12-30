@@ -36,7 +36,7 @@ class _GoldPricePageState extends State<GoldPricePage> {
   Future<Map<String, dynamic>> _fetch(String country) async {
     final response = await http.get(
       Uri.parse('https://goldprice.earth/api/price/$country'),
-      headers: const {'User-Agent': 'PocketTracker/1.0 (personal finance app)'},
+      headers: const {'User-Agent': 'PocketTracker/1.0 (https://github.com/maniind1593/Money-view-flutter)'},
     ).timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw Exception('Gold price service returned HTTP ${response.statusCode}');
