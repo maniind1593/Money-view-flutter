@@ -2150,6 +2150,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         style: const TextStyle(color: Colors.orangeAccent),
                       ),
                     ),
+                  if (_updates.downloading) ...[
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: _updates.downloadTotalBytes == null
+                          ? null
+                          : _updates.downloadProgress,
+                      minHeight: 7,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _updates.installing
+                                ? 'Preparing installer…'
+                                : _updates.downloadTotalBytes == null
+                                    ? 'Downloaded ${(_updates.downloadBytesReceived / (1024 * 1024)).toStringAsFixed(1)} MB'
+                                    : 'Downloading update…',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        if (_updates.downloadTotalBytes != null)
+                          Text(
+                            '${(_updates.downloadProgress * 100).round()}%',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                      ],
+                    ),
+                  ],
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
