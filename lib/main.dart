@@ -3658,7 +3658,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
       backupText = jsonEncode(restored);
     } else {
-      backupText = raw.replaceFirst(RegExp(r'^Pocket Tracker backup\\s*Do not edit the data block below\\s*'), '').trim();
+      backupText = raw.replaceFirst(RegExp(r'^Pocket Tracker backup\s*Do not edit the data block below\s*'), '').trim();
     }
     await widget.store.importBackup(backupText);
     if (mounted) _message('Backup restored from ${file.name}.');
@@ -3943,12 +3943,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await widget.store.addBill(result.$1, result.$2, result.$3, hour: result.$4, minute: result.$5, startDate: dueDate);
       await _syncBillReminders();
       if (mounted) {
-        _message('Bill reminder saved. Notification scheduled for 9:00 AM on the due date.');
+        _message('Bill reminder saved. Notification scheduled for ${dueTime.format(context)} on the selected monthly due date.');
       }
     }
     name.dispose();
     amount.dispose();
-    day.dispose();
   }
 
   void _updateBudget(String value) {
