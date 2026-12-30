@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_const_constructors
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show log, pi, pow;
@@ -8,6 +10,9 @@ import 'app_update.dart';
 import 'reminder_service.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:file_picker/file_picker.dart';
+import 'package:csv/csv.dart';
+import 'gold_price_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const categories = <String, (String, IconData)>{
@@ -25,13 +30,13 @@ const categories = <String, (String, IconData)>{
 
 const navy = Color(0xff061329);
 const panelNavy = Color(0xff102344);
-const accentBlue = Color(0xff1677ff);
+const accentBlue = Color(0xff0fa968);
 const accentGreen = Color(0xff12cf79);
 const expenseOrange = Color(0xffff9e0b);
 const lightSurface = Color(0xfff7f9fd);
 const lightCard = Color(0xffffffff);
 const uiThemes = <String, (String, Color)>{
-  'blue': ('Ocean Blue', accentBlue),
+  'blue': ('Wallet Green', accentBlue),
   'teal': ('Calm Teal', Color(0xff00a899)),
   'violet': ('Royal Violet', Color(0xff9a70ff)),
 };
@@ -134,18 +139,27 @@ class RecurringBill {
     required this.name,
     required this.amount,
     required this.day,
+    this.hour = 9,
+    this.minute = 0,
+    this.startDate = '',
   });
 
   final String id;
   final String name;
   final double amount;
   final int day;
+  final int hour;
+  final int minute;
+  final String startDate;
 
   Map<String, Object?> toJson() => {
         'id': id,
         'name': name,
         'amount': amount,
         'day': day,
+        'hour': hour,
+        'minute': minute,
+        'startDate': startDate,
       };
 
   factory RecurringBill.fromJson(Map<String, dynamic> json) => RecurringBill(
@@ -153,6 +167,9 @@ class RecurringBill {
         name: json['name'] as String,
         amount: (json['amount'] as num).toDouble(),
         day: (json['day'] as num).toInt(),
+        hour: (json['hour'] as num?)?.toInt() ?? 9,
+        minute: (json['minute'] as num?)?.toInt() ?? 0,
+        startDate: json['startDate'] as String? ?? dayKey(DateTime.now()),
       );
 }
 
@@ -514,6 +531,8 @@ class MoneyStore extends ChangeNotifier {
     if (decoded['darkMode'] is bool) {
       darkMode = decoded['darkMode'] as bool;
     }
+    if (decoded['userName'] is String) userName = decoded['userName'] as String;
+    if (decoded['nickname'] is String) nickname = decoded['nickname'] as String;
     await _save();
   }
 
@@ -601,13 +620,16 @@ class MoneyStore extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> addBill(String name, double amount, int day) async {
+  Future<void> addBill(String name, double amount, int day, {int hour = 9, int minute = 0, DateTime? startDate}) async {
     bills.add(
       RecurringBill(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         name: name,
         amount: amount,
         day: day,
+        hour: hour,
+        minute: minute,
+        startDate: dayKey(startDate ?? DateTime.now()),
       ),
     );
     await _save();
@@ -1047,6 +1069,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           'name': bill.name,
           'amount': bill.amount,
           'day': bill.day,
+          'hour': bill.hour,
+          'minute': bill.minute,
+          'startDate': bill.startDate.isEmpty ? dayKey(DateTime.now()) : bill.startDate,
         },
     ]);
   }
@@ -1947,6 +1972,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (moreItem == 'Currency Exchange') {
       return _exchangePage();
     }
+    if (moreItem == 'Gold Rates') {
+      return const GoldPricePage();
+    }
     if (moreItem == 'Calculators') {
       return _calculatorPage();
     }
@@ -1987,6 +2015,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'Convert SAR and INR; save remittance history',
         Icons.currency_exchange,
         widget.store.themeColor,
+      ),
+      (
+        'Gold Rates',
+        'Live 24K and 22K gold prices in SAR and INR',
+        Icons.monetization_on_outlined,
+        const Color(0xffd6a63a),
       ),
       (
         'Debt Tracker',
@@ -2289,7 +2323,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         Text('Recurring Bill Reminders', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Text('Monthly bill notifications are scheduled for 9:00 AM on each due date.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text('Monthly bill notifications use the date and time selected for each bill.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         if (!_reminderPermissionGranted)
           const Padding(
             padding: EdgeInsets.only(top: 8),
@@ -2316,7 +2350,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: ListTile(
                 leading: const Icon(Icons.event_repeat),
                 title: Text(bill.name),
-                subtitle: Text('Due on day ${bill.day} of each month'),
+                subtitle: Text('From ${_shortDate(DateTime.tryParse(bill.startDate) ?? DateTime(DateTime.now().year, DateTime.now().month, bill.day))} · monthly at ${TimeOfDay(hour: bill.hour, minute: bill.minute).format(context)}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -3564,6 +3598,88 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     noteController.dispose();
   }
 
+  Future<void> _exportBackupFile(String format) async {
+    final backup = jsonDecode(widget.store.exportBackup()) as Map<String, dynamic>;
+    String content;
+    if (format == 'json') {
+      content = const JsonEncoder.withIndent('  ').convert(backup);
+    } else if (format == 'txt') {
+      content = const JsonEncoder.withIndent('  ').convert(backup);
+    } else {
+      final rows = <List<dynamic>>[['record_type', 'payload_json']];
+      for (final key in ['entries', 'goals', 'bills', 'remittances', 'debts']) {
+        final values = backup[key];
+        if (values is List) {
+          for (final value in values) {
+            rows.add([key, jsonEncode(value)]);
+          }
+        }
+      }
+      final settings = Map<String, dynamic>.from(backup)..removeWhere((key, _) => ['entries', 'goals', 'bills', 'remittances', 'debts'].contains(key));
+      rows.add(['settings', jsonEncode(settings)]);
+      content = const ListToCsvConverter().convert(rows);
+    }
+    final bytes = Uint8List.fromList(utf8.encode(content));
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save Pocket Tracker backup',
+      fileName: 'pocket_tracker_backup.$format',
+      type: FileType.custom,
+      allowedExtensions: [format],
+      bytes: bytes,
+    );
+    if (mounted && path != null) _message('Backup exported as .$format.');
+  }
+
+  Future<void> _restoreBackupFile() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json', 'csv', 'txt'],
+      withData: true,
+      allowMultiple: false,
+    );
+    if (picked == null || picked.files.single.bytes == null || !mounted) return;
+    final file = picked.files.single;
+    final raw = utf8.decode(file.bytes!, allowMalformed: false);
+    String backupText;
+    if (file.extension?.toLowerCase() == 'csv') {
+      final rows = const CsvToListConverter().convert(raw);
+      if (rows.isEmpty || rows.first.length < 2 || rows.first[0] != 'record_type') {
+        throw const FormatException('Unsupported CSV backup format.');
+      }
+      final restored = <String, dynamic>{
+        'entries': <dynamic>[], 'goals': <dynamic>[], 'bills': <dynamic>[],
+        'remittances': <dynamic>[], 'debts': <dynamic>[],
+      };
+      for (final row in rows.skip(1)) {
+        if (row.length < 2) continue;
+        final type = row[0].toString();
+        final payload = jsonDecode(row[1].toString());
+        if (type == 'settings' && payload is Map<String, dynamic>) {
+          restored.addAll(payload);
+        } else if (restored[type] is List && payload is Map<String, dynamic>) {
+          (restored[type] as List).add(payload);
+        }
+      }
+      backupText = jsonEncode(restored);
+    } else {
+      backupText = raw.trim();
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Replace current app data?'),
+        content: Text('Restore ${file.name}? This replaces the current entries, goals, bills, debts and remittance records.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restore')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await widget.store.importBackup(backupText);
+    if (mounted) _message('Backup restored from ${file.name}.');
+  }
+
   Future<void> _backupDialog() async {
     final controller = TextEditingController();
     await showDialog<void>(
@@ -3578,6 +3694,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const Text(
                 'Your data stays on this device. Copy a backup to move it to another phone. You can paste a Pocket Money web-app backup here to import its entries.',
               ),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(onPressed: () => _exportBackupFile('json'), icon: const Icon(Icons.data_object), label: const Text('Export JSON')),
+                OutlinedButton.icon(onPressed: () => _exportBackupFile('csv'), icon: const Icon(Icons.table_chart_outlined), label: const Text('Export CSV')),
+                OutlinedButton.icon(onPressed: () => _exportBackupFile('txt'), icon: const Icon(Icons.text_snippet_outlined), label: const Text('Export TXT')),
+              ]),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(onPressed: () async {
+                try { await _restoreBackupFile(); } on FormatException catch (error) { if (mounted) _message('Invalid backup: ${error.message}'); } catch (error) { if (mounted) _message('Could not restore file: $error'); }
+              }, icon: const Icon(Icons.folder_open), label: const Text('Restore from JSON / CSV / TXT')),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () async {
@@ -3783,8 +3909,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _billDialog() async {
     final name = TextEditingController();
     final amount = TextEditingController();
-    final day = TextEditingController(text: '18');
-    final result = await showDialog<(String, double, int)>(
+    var dueDate = DateTime.now().add(const Duration(days: 1));
+    var dueTime = const TimeOfDay(hour: 9, minute: 0);
+    final result = await showDialog<(String, double, int, int, int)>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Add recurring bill'),
@@ -3800,11 +3927,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Amount (₹)'),
             ),
-            TextField(
-              controller: day,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Due day (1-31)'),
-            ),
+            StatefulBuilder(builder: (context, refresh) => Column(children: [
+              ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.calendar_month), title: const Text('First due date'), subtitle: Text(_shortDate(dueDate)), onTap: () async { final picked = await showDatePicker(context: context, initialDate: dueDate, firstDate: DateTime.now(), lastDate: DateTime(2100)); if (picked != null) refresh(() => dueDate = picked); }),
+              ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.access_time), title: const Text('Reminder time'), subtitle: Text(dueTime.format(context)), onTap: () async { final picked = await showTimePicker(context: context, initialTime: dueTime); if (picked != null) refresh(() => dueTime = picked); }),
+            ])),
           ],
         ),
         actions: [
@@ -3815,18 +3941,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           FilledButton(
             onPressed: () {
               final parsedAmount = double.tryParse(amount.text);
-              final parsedDay = int.tryParse(day.text);
-              if (name.text.trim().isNotEmpty &&
-                  parsedAmount != null &&
-                  parsedAmount > 0 &&
-                  parsedDay != null &&
-                  parsedDay >= 1 &&
-                  parsedDay <= 31) {
-                Navigator.pop(dialogContext, (
-                  name.text.trim(),
-                  parsedAmount,
-                  parsedDay,
-                ));
+              if (name.text.trim().isNotEmpty && parsedAmount != null && parsedAmount > 0) {
+                Navigator.pop(dialogContext, (name.text.trim(), parsedAmount, dueDate.day, dueTime.hour, dueTime.minute));
               }
             },
             child: const Text('Add'),
@@ -3837,19 +3953,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!mounted) {
       name.dispose();
       amount.dispose();
-      day.dispose();
       return;
     }
     if (result != null) {
-      await widget.store.addBill(result.$1, result.$2, result.$3);
+      await widget.store.addBill(result.$1, result.$2, result.$3, hour: result.$4, minute: result.$5, startDate: dueDate);
       await _syncBillReminders();
       if (mounted) {
-        _message('Bill reminder saved. Notification scheduled for 9:00 AM on the due date.');
+        _message('Bill reminder saved. Notification scheduled for ${dueTime.format(context)} on the selected monthly due date.');
       }
     }
     name.dispose();
     amount.dispose();
-    day.dispose();
   }
 
   void _updateBudget(String value) {
@@ -3992,7 +4106,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _unlocked = !widget.security.hasPin;
+    _unlocked = false;
     _loadLockout();
   }
 
@@ -4038,6 +4152,66 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     _lockoutTimer?.cancel();
     _pinController.dispose();
     super.dispose();
+  }
+
+  Future<void> _setupPin() async {
+    final firstController = TextEditingController();
+    final first = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Create your app PIN'),
+        content: TextField(
+          controller: firstController,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 8,
+          decoration: const InputDecoration(labelText: 'Choose a 4–8 digit PIN'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              final value = firstController.text;
+              final valid = value.length >= 4 && value.length <= 8 &&
+                  value.codeUnits.every((unit) => unit >= 48 && unit <= 57);
+              if (valid) Navigator.pop(ctx, value);
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    firstController.dispose();
+    if (first == null || !mounted) return;
+
+    final confirmController = TextEditingController();
+    final confirm = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm your PIN'),
+        content: TextField(
+          controller: confirmController,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 8,
+          decoration: const InputDecoration(labelText: 'Enter the same PIN again'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, confirmController.text), child: const Text('Save PIN')),
+        ],
+      ),
+    );
+    confirmController.dispose();
+    if (!mounted || confirm == null) return;
+    if (first != confirm) {
+      setState(() => _error = 'PINs do not match. Please try again.');
+      return;
+    }
+    await widget.security.configurePin(first);
+    if (mounted) setState(() => _error = 'PIN saved. Enter it to unlock.');
   }
 
   Future<void> _verifyPin() async {
@@ -4121,30 +4295,33 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.lock_rounded, size: 54, color: accentBlue),
+                  CircleAvatar(radius: 42, backgroundColor: accentBlue.withOpacity(.16), child: const Icon(Icons.account_balance_wallet_rounded, size: 48, color: accentBlue)),
                   const SizedBox(height: 18),
                   Text('${greetingForNow()}, ${widget.store.nickname}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: accentBlue, fontSize: 20, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  const Text('Pocket Money is locked',
+                  Text(widget.security.hasPin ? 'Pocket Money is locked' : 'Secure your Pocket Tracker',
                     style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  const Text('Enter your app PIN to continue.',
+                  Text(widget.security.hasPin ? 'Enter your app PIN to continue.' : 'Create a secure PIN to protect your money records.',
                     style: TextStyle(color: Colors.white70)),
                   const SizedBox(height: 22),
-                  TextField(
-                    controller: _pinController,
-                    obscureText: true,
-                    keyboardType: TextInputType.number,
-                    maxLength: 8,
-                    textAlign: TextAlign.center,
-                    onSubmitted: (_) => _verifyPin(),
-                    decoration: const InputDecoration(
-                      labelText: '4–8 digit PIN', counterText: '',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
+                  if (widget.security.hasPin)
+                    TextField(
+                      controller: _pinController,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: 8,
+                      textAlign: TextAlign.center,
+                      onSubmitted: (_) => _verifyPin(),
+                      decoration: const InputDecoration(
+                        labelText: '4–8 digit PIN', counterText: '',
+                        border: OutlineInputBorder(),
+                      ),
+                    )
+                  else
+                    const Text('Your PIN is stored securely on this device.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
                   if (_error != null) ...[
                     const SizedBox(height: 8),
                     Text(_error!, style: const TextStyle(color: Colors.redAccent)),
@@ -4153,8 +4330,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: _checking || _lockoutSeconds > 0 ? null : _verifyPin,
-                      child: Text(_checking ? 'Checking…' : 'Unlock'),
+                      onPressed: _checking || _lockoutSeconds > 0 ? null : (widget.security.hasPin ? _verifyPin : _setupPin),
+                      child: Text(_checking ? 'Checking…' : (widget.security.hasPin ? 'Unlock' : 'Create secure PIN')),
                     ),
                   ),
                   if (widget.security.biometricEnabled) ...[
