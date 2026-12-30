@@ -170,7 +170,9 @@ class AppUpdateService extends ChangeNotifier {
       }
 
       final totalBytes = response.contentLength;
-      downloadTotalBytes = totalBytes > 0 ? totalBytes : null;
+      downloadTotalBytes = totalBytes != null && totalBytes > 0
+          ? totalBytes
+          : null;
       final bytes = <int>[];
       await for (final chunk in response.stream.timeout(
         const Duration(minutes: 3),
