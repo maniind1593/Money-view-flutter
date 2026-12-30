@@ -175,7 +175,7 @@ class AppSecurity {
       }
 
       final accepted = await _localAuth.authenticate(
-        localizedReason: 'Confirm biometric unlock for Pocket Money',
+        localizedReason: 'Confirm biometric unlock for Pocket Tracker',
         options: const AuthenticationOptions(
           biometricOnly: true,
           stickyAuth: true,

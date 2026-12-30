@@ -67,4 +67,48 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
+  test('malformed backup never partially replaces existing finance data', () async {
+    final preferences = await SharedPreferences.getInstance();
+    final store = MoneyStore(preferences);
+    await store.saveEntry(
+      LedgerEntry(
+        id: 'keep-me',
+        date: '2026-12-30',
+        amount: 125,
+        category: 'Food',
+        note: 'Existing record',
+        income: false,
+        currency: 'SAR',
+        originalAmount: 125,
+      ),
+    );
+
+    await expectLater(
+      store.importBackup(jsonEncode({
+        'entries': [
+          {
+            'id': 'new-record',
+            'date': '2026-12-29',
+            'amount': 999,
+            'category': 'Travel',
+            'income': false,
+          },
+        ],
+        'debts': [
+          {
+            'id': 'bad-debt',
+            'person': 'Invalid',
+            'amount': 'not-a-number',
+            'owedToMe': false,
+          },
+        ],
+      })),
+      throwsA(anything),
+    );
+
+    expect(store.entries, hasLength(1));
+    expect(store.entries.single.id, 'keep-me');
+    expect(store.entries.single.note, 'Existing record');
+  });
+
 }
