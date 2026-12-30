@@ -74,7 +74,7 @@ void main() {
     expect(store.nickname, 'Mani');
     // The test security stub already has a PIN, so the app correctly shows
     // the locked state after profile setup rather than the first-run PIN setup.
-    expect(find.text('Pocket Money is locked'), findsOneWidget);
+    expect(find.text('Pocket Tracker is locked'), findsOneWidget);
   });
 
   testWidgets('home and More expose the expected navigation shortcuts',
