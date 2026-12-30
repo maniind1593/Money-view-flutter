@@ -529,6 +529,8 @@ class MoneyStore extends ChangeNotifier {
     if (decoded['darkMode'] is bool) {
       darkMode = decoded['darkMode'] as bool;
     }
+    if (decoded['userName'] is String) userName = decoded['userName'] as String;
+    if (decoded['nickname'] is String) nickname = decoded['nickname'] as String;
     await _save();
   }
 
@@ -3600,7 +3602,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (format == 'json') {
       content = const JsonEncoder.withIndent('  ').convert(backup);
     } else if (format == 'txt') {
-      content = 'Pocket Tracker backup\\nDo not edit the data block below.\\n\\n' + const JsonEncoder.withIndent('  ').convert(backup);
+      content = const JsonEncoder.withIndent('  ').convert(backup);
     } else {
       final rows = <List<dynamic>>[['record_type', 'payload_json']];
       for (final key in ['entries', 'goals', 'bills', 'remittances', 'debts']) {
@@ -3658,7 +3660,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
       backupText = jsonEncode(restored);
     } else {
-      backupText = raw.replaceFirst(RegExp(r'^Pocket Tracker backup\s*Do not edit the data block below\s*'), '').trim();
+      backupText = raw.trim();
     }
     await widget.store.importBackup(backupText);
     if (mounted) _message('Backup restored from ${file.name}.');
