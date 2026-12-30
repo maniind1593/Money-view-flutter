@@ -23,11 +23,18 @@ class _TestSecurity extends AppSecurity {
 }
 
 Future<void> _tapTile(WidgetTester tester, String label) async {
+  final labelFinder = find.text(label);
+  await tester.scrollUntilVisible(
+    labelFinder,
+    240,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
   final tile = find.ancestor(
-    of: find.text(label),
+    of: labelFinder,
     matching: find.byType(ListTile),
   );
-  await tester.ensureVisible(tile);
+  expect(tile, findsOneWidget);
   await tester.tap(tile);
   await tester.pumpAndSettle();
 }
@@ -85,11 +92,16 @@ void main() {
     expect(find.text('Calculators'), findsOneWidget);
     expect(find.text('Currency Exchange'), findsOneWidget);
     expect(find.text('Gold Rates'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Debt Tracker'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     final debtTile = find.ancestor(
       of: find.text('Debt Tracker'),
       matching: find.byType(ListTile),
     );
-    await tester.ensureVisible(debtTile);
     expect(debtTile, findsOneWidget);
 
     await tester.tap(find.text('Home'));
