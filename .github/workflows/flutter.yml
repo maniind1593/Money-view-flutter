@@ -284,6 +284,8 @@ jobs:
             echo "Version bump already exists on main; skipping duplicate commit."
           fi
       - run: flutter pub get
+      - name: Generate Android launcher icons
+        run: dart run flutter_launcher_icons
       - run: dart format lib test
       - run: flutter analyze
       - run: flutter test
