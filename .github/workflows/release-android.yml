@@ -165,6 +165,8 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
       - run: flutter pub get
+      - name: Generate Android launcher icons
+        run: dart run flutter_launcher_icons
       - run: dart format lib test
       - run: flutter analyze
       - run: flutter test
