@@ -218,28 +218,71 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path('pubspec.yaml')
-          source = path.read_text()
-          version_line = next((line for line in source.splitlines() if line.startswith('version:')), None)
-          if version_line is None:
-              raise SystemExit('pubspec.yaml version field not found')
-          current = version_line.split(':', 1)[1].strip()
-          version_part, build_part = current.split('+', 1)
-          major, minor, patch = map(int, version_part.split('.'))
-          build = int(build_part)
-          next_version = f'{major}.{minor}.{patch + 1}+{build + 1}'
-          source = source.replace(version_line, f'version: {next_version}', 1)
-          path.write_text(source)
-          print(f'Next release version: {next_version}')
-          PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pubspec.yaml
-          git commit -m "chore: bump app version for next release"
-          git push origin HEAD:main
+          git fetch origin main
+
+          # Re-runs may start from the original merge commit after a previous
+          # attempt already pushed the version bump. Reuse that remote version.
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+
+          path = Path('pubspec.yaml')
+
+          def read_version(text):
+              line = next((line for line in text.splitlines() if line.startswith('version:')), None)
+              if line is None:
+                  raise SystemExit('pubspec.yaml version field not found')
+              value = line.split(':', 1)[1].strip()
+              version, build = value.split('+', 1)
+              return tuple(map(int, version.split('.'))), int(build), value
+
+          local_source = path.read_text()
+          local_semver, local_build, local_value = read_version(local_source)
+          remote_source = subprocess.check_output(
+              ['git', 'show', 'origin/main:pubspec.yaml'], text=True
+          )
+          remote_semver, remote_build, remote_value = read_version(remote_source)
+
+          if (remote_semver, remote_build) > (local_semver, local_build):
+              path.write_text(remote_source)
+              print(f'Reusing version already committed on main: {remote_value}')
+          else:
+              next_value = (
+                  f'{local_semver[0]}.{local_semver[1]}.{local_semver[2] + 1}'
+                  f'+{local_build + 1}'
+              )
+              updated = local_source.replace(
+                  f'version: {local_value}', f'version: {next_value}', 1
+              )
+              path.write_text(updated)
+              print(f'Next release version: {next_value}')
+          PY
+
+          if ! git diff --quiet -- pubspec.yaml; then
+            git add pubspec.yaml
+            git commit -m "chore: bump app version for next release"
+            if ! git push origin HEAD:main; then
+              echo "Push raced with another version bump; checking remote main."
+              git fetch origin main
+              python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+
+          remote = subprocess.check_output(
+              ['git', 'show', 'origin/main:pubspec.yaml'], text=True
+          )
+          line = next((line for line in remote.splitlines() if line.startswith('version:')), None)
+          if line is None:
+              raise SystemExit('Remote pubspec.yaml version field not found after push race')
+          Path('pubspec.yaml').write_text(remote)
+          print(f'Using remote main version after concurrent bump: {line.split(":", 1)[1].strip()}')
+          PY
+            fi
+          else
+            echo "Version bump already exists on main; skipping duplicate commit."
+          fi
       - run: flutter pub get
       - run: dart format lib test
       - run: flutter analyze
