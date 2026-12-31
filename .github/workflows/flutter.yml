@@ -213,6 +213,86 @@ jobs:
           print('Configured release signing from android/key.properties')
           print('\n'.join(line for line in build.splitlines() if 'signingConfig' in line or 'keyAlias' in line))
           PY
+      - name: Automatically increment app version for release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path('pubspec.yaml')
+          source = path.read_text()
+          match = re.search(r'(?m)^version:\s*(\\d+)\\.(\\d+)\\.(\\d+)\\+(\\d+)\\s*      - run: dart format lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+      - name: Verify production APK certificate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Android apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signer-verification.txt
+          ACTUAL="$(sed -n 's/.*certificate SHA-256 digest: //p' signer-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="6f4f74fdc04f64bb4c5d9ab4b059c7e0809cc79518c50eb7614005c04f54a1c4"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::APK certificate does not match the verified Pocket Money keystore."
+            exit 1
+          fi
+          echo "Verified: APK is signed with the persistent Pocket Money keystore."
+      - name: Read app release version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: app_version
+        run: |
+          VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read app version from pubspec.yaml."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Publish signed APK to public GitHub Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_version.outputs.version }}
+          name: Pocket Money v${{ steps.app_version.outputs.version }}
+          generate_release_notes: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: money-view-flutter-android
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: money-view-flutter-web
+          path: build/web/
+          if-no-files-found: error
+, source)
+          if not match:
+              raise SystemExit('Expected pubspec version in MAJOR.MINOR.PATCH+BUILD format')
+          major, minor, patch, build = map(int, match.groups())
+          next_version = f'{major}.{minor}.{patch + 1}+{build + 1}'
+          updated = source[:match.start()] + f'version: {next_version}' + source[match.end():]
+          path.write_text(updated)
+          print(f'Next release version: {next_version}')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pubspec.yaml
+          git commit -m "chore: bump app version for next release"
+          git push origin HEAD:main
       - run: flutter pub get
       - run: dart format lib test
       - run: flutter analyze
