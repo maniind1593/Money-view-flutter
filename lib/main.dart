@@ -6,6 +6,7 @@ import 'dart:math' show log, pi, pow;
 
 import 'package:flutter/material.dart';
 import 'app_security.dart';
+import 'finance_data_cipher.dart';
 import 'app_update.dart';
 import 'reminder_service.dart';
 import 'package:flutter/services.dart';
@@ -253,8 +254,9 @@ class DebtRecord {
 }
 
 class MoneyStore extends ChangeNotifier {
-  MoneyStore(this._prefs) {
-    final raw = _prefs.getString('money_view_data');
+  MoneyStore(this._prefs, {FinanceDataCipher? cipher, String? initialData})
+      : _cipher = cipher {
+    final raw = initialData ?? (cipher == null ? _prefs.getString('money_view_data') : null);
     if (raw != null) {
       try {
         final data = jsonDecode(raw) as Map<String, dynamic>;
@@ -299,6 +301,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   final SharedPreferences _prefs;
+  final FinanceDataCipher? _cipher;
   List<LedgerEntry> entries = [];
   List<SavingGoal> goals = [];
   List<RecurringBill> bills = [];
@@ -316,9 +319,7 @@ class MoneyStore extends ChangeNotifier {
   Color get themeColor => uiThemes[uiTheme]!.$2;
 
   Future<void> _save() async {
-    await _prefs.setString(
-      'money_view_data',
-      jsonEncode({
+    final payload = jsonEncode({
         'entries': entries.map((item) => item.toJson()).toList(),
         'goals': goals.map((item) => item.toJson()).toList(),
         'bills': bills.map((item) => item.toJson()).toList(),
@@ -332,8 +333,12 @@ class MoneyStore extends ChangeNotifier {
         'uiTheme': uiTheme,
         'userName': userName,
         'nickname': nickname,
-      }),
-    );
+      });
+    if (_cipher != null) {
+      await _cipher!.save(_prefs, payload);
+    } else {
+      await _prefs.setString('money_view_data', payload);
+    }
     notifyListeners();
   }
 
@@ -693,7 +698,16 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final security = AppSecurity();
   await security.initialize();
-  runApp(MoneyViewApp(store: MoneyStore(prefs), security: security));
+  final financeCipher = await FinanceDataCipher.create();
+  final initialFinanceData = await financeCipher.loadOrMigrate(prefs);
+  runApp(MoneyViewApp(
+    store: MoneyStore(
+      prefs,
+      cipher: financeCipher,
+      initialData: initialFinanceData,
+    ),
+    security: security,
+  ));
 }
 
 class MoneyViewApp extends StatelessWidget {
