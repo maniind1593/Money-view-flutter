@@ -319,7 +319,7 @@ class MoneyStore extends ChangeNotifier {
   Color get themeColor => uiThemes[uiTheme]!.$2;
 
   Future<void> _save() async {
-    final payload = {
+    final payload = jsonEncode({
         'entries': entries.map((item) => item.toJson()).toList(),
         'goals': goals.map((item) => item.toJson()).toList(),
         'bills': bills.map((item) => item.toJson()).toList(),
